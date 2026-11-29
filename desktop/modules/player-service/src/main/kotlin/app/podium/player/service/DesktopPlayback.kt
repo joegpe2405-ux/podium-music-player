@@ -75,7 +75,10 @@ class VlcPlaybackController(private val deps: DesktopPlaybackDependencies) : Pla
     private val itemResolver = QueueItemResolver(queueManager, deps.resolver)
     private val proxy = StreamProxy()
 
-    private val factory: MediaPlayerFactory? = runCatching { MediaPlayerFactory("--no-video", "--quiet", "--no-metadata-network-access") }
+    private val factory: MediaPlayerFactory? = runCatching {
+        useBundledVlc()
+        MediaPlayerFactory("--no-video", "--quiet", "--no-metadata-network-access")
+    }
         .onFailure { System.err.println("Podium: libVLC not found (${it.message}); install VLC 3 (64-bit) to play music.") }
         .getOrNull()
     private val player: MediaPlayer? = factory?.mediaPlayers()?.newMediaPlayer()
@@ -463,4 +466,17 @@ class VlcPlaybackController(private val deps: DesktopPlaybackDependencies) : Pla
         factory?.release()
         proxy.close()
     }
+}
+
+/**
+ * The installer brings its own libVLC (in the app's resources folder, `vlc/`): point vlcj's discovery
+ * at it before it looks for an installed VLC. A build run from Gradle has none and uses the
+ * computer's VLC.
+ */
+private fun useBundledVlc() {
+    val resources = System.getProperty("compose.application.resources.dir") ?: return
+    val vlc = java.io.File(resources, "vlc")
+    if (!java.io.File(vlc, "libvlc.dll").isFile) return
+    val current = System.getProperty("jna.library.path")
+    System.setProperty("jna.library.path", if (current.isNullOrBlank()) vlc.path else vlc.path + java.io.File.pathSeparator + current)
 }

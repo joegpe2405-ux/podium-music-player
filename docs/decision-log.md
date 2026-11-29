@@ -2130,3 +2130,27 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   is new and never repeating within itself, a song removed going back in at the end, a new playlist
   made with the same song twice holding it once, and ONLINE's playlist keeping its moves and removes
   with the duplicate gone. D-106's "a song twice" test is reversed. The whole suite passes.
+
+### D-111 · Podium on Windows, from the same code
+- **Context:** the owner (2026-11-29) asked to port the whole app to PC, native for Windows, and left
+  the decisions to Claude. The fork `joegpe2405-ux/podium-music-player`, branch `desktop-windows`.
+- **Decision:**
+  - **Compose Multiplatform for desktop, sharing the Android sources** rather than a rewrite: the
+    UI is already Compose foundation with Podium's own tokens (no Material, no Views), and the
+    domain modules are pure Kotlin. A separate Gradle build in `desktop/` compiles the Android
+    modules' own files for the JVM; Android-only parts live in `*.android.kt` files with a
+    `*.desktop.kt` twin. The Android build is unchanged (WINDOWS_DESKTOP.md).
+  - **libVLC as the engine**, under the same `QueueManager` and `QueueItemResolver` (ADR-003 holds:
+    the UI still only talks to a `PlaybackController`). It plays everything ExoPlayer did, and
+    vlcj is GPL-3.0 like Podium. The installer bundles libVLC (LGPL-2.1) so nothing else is needed.
+  - **YouTube Music plays in Podium itself**, as on Android since D-48. Sign-in goes through the
+    listener's own browser (a JVM has no web view): they paste the session, sealed as on the phone.
+  - **GraalJS** runs the challenge solver (D-98), isolated as the phone's sandbox is.
+  - **Folders replace MediaStore**; Windows needs no permission to read them.
+- **Not yet:** crossfade, equaliser and effects, autoplay, the audio meter, PoTokens, the battery
+  LED, tilt, and Windows' media controls (WINDOWS_DESKTOP.md lists them).
+- **Verified:** every module compiles for desktop; the app starts, boots, and is driven by keyboard
+  and mouse wheel through Home, Music, Settings, Online and Now Playing (screenshots on a virtual
+  display); a folder of tagged MP3s appears in Songs and opens Now Playing; the packaged app image
+  starts; GraalJS loads yt-dlp-ejs in 1.4 s. Not verified here: sound (no VLC in that environment),
+  YouTube Music (not reachable from it), and the `.msi` (built by the Windows workflow).

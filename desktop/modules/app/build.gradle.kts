@@ -49,13 +49,21 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     implementation("org.jetbrains.androidx.navigation3:navigation3-ui:1.2.0")
     implementation(compose.desktop.currentOs)
+    // GraalJS: the online source's challenge solver runs in it (see DesktopScriptEngine).
+    implementation("org.graalvm.polyglot:polyglot:24.2.1")
+    implementation("org.graalvm.polyglot:js-community:24.2.1")
 }
 
 compose.desktop {
     application {
         mainClass = "app.podium.desktop.MainKt"
+        jvmArgs += listOf("-Xmx768m", "-Dfile.encoding=UTF-8")
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+            // resources/windows/vlc: libVLC, put there by CI (see .github/workflows/desktop-windows.yml).
+            appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
+            // GraalJS and SQLite need modules jlink can't see from the bytecode; take the whole JDK.
+            includeAllModules = true
             packageName = "Podium"
             packageVersion = "0.1.4"
             description = "Podium: el reproductor de la rueda, para Windows"

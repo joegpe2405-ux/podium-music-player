@@ -87,6 +87,7 @@ class AppGraph(val context: Context = Context.Desktop) {
         userAgent = { WEB_USER_AGENT },
         region = { java.util.Locale.getDefault().country.takeIf { it.length == 2 } ?: "US" },
         streamMemory = PrefsStreamWalkMemory(context),
+        scriptEngine = DesktopScriptEngine(),
         scriptCache = app.podium.sources.youtubemusic.DirectoryPlayerScriptCache(java.io.File(context.cacheDir, "player-scripts")),
     )
 

@@ -41,3 +41,6 @@ artifacts/ad/
 
 # IDE (Eclipse/VS Code Java) build output
 bin/
+
+# Windows desktop: libVLC is bundled by CI, never committed.
+desktop/modules/app/resources/windows/vlc/
