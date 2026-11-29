@@ -61,4 +61,4 @@ desktop(":feature:online")
 desktop(":feature:nowplaying")
 desktop(":feature:library")
 
-include(":app")
+desktop(":app")

@@ -8,7 +8,63 @@ class Bitmap internal constructor(
     private val w: Int,
     private val h: Int,
     internal val pixels: IntArray,
+    /** Made by [extractAlpha]: only the alpha counts, drawn in the paint's colour. */
+    internal val alphaOnly: Boolean = false,
 ) {
+    enum class CompressFormat { JPEG, PNG, WEBP, WEBP_LOSSY, WEBP_LOSSLESS }
+
+    val byteCount: Int get() = w * h * 4
+    val allocationByteCount: Int get() = byteCount
+    val isMutable: Boolean get() = true
+
+    fun extractAlpha(): Bitmap = Bitmap(w, h, IntArray(w * h) { pixels[it] and 0xFF000000.toInt() }, alphaOnly = true)
+
+    /** Encodes through Skia (PNG keeps alpha; JPEG and WebP at [quality]). */
+    fun compress(format: CompressFormat, quality: Int, stream: java.io.OutputStream): Boolean {
+        val image = org.jetbrains.skia.Image.makeFromBitmap(toSkiaPremul().apply { setImmutable() })
+        val skiaFormat = when (format) {
+            CompressFormat.JPEG -> org.jetbrains.skia.EncodedImageFormat.JPEG
+            CompressFormat.PNG -> org.jetbrains.skia.EncodedImageFormat.PNG
+            else -> org.jetbrains.skia.EncodedImageFormat.WEBP
+        }
+        val data = image.encodeToData(skiaFormat, quality) ?: return false
+        stream.write(data.bytes)
+        return true
+    }
+
+    /** A premultiplied Skia copy of these pixels, for drawing. */
+    internal fun toSkiaPremul(): org.jetbrains.skia.Bitmap {
+        val skia = org.jetbrains.skia.Bitmap()
+        skia.allocPixels(org.jetbrains.skia.ImageInfo.makeN32(w, h, org.jetbrains.skia.ColorAlphaType.PREMUL))
+        val bytes = ByteArray(w * h * 4)
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            val a = (c ushr 24) and 0xFF
+            bytes[i * 4] = ((c and 0xFF) * a / 255).toByte()
+            bytes[i * 4 + 1] = (((c shr 8) and 0xFF) * a / 255).toByte()
+            bytes[i * 4 + 2] = (((c shr 16) and 0xFF) * a / 255).toByte()
+            bytes[i * 4 + 3] = a.toByte()
+        }
+        skia.installPixels(bytes)
+        return skia
+    }
+
+    /** Takes the pixels back from a premultiplied Skia bitmap of the same size. */
+    internal fun loadFromSkiaPremul(skia: org.jetbrains.skia.Bitmap) {
+        val bytes = skia.readPixels() ?: return
+        for (i in pixels.indices) {
+            val a = bytes[i * 4 + 3].toInt() and 0xFF
+            if (a == 0) {
+                pixels[i] = 0
+                continue
+            }
+            val b = ((bytes[i * 4].toInt() and 0xFF) * 255 / a).coerceAtMost(255)
+            val g = ((bytes[i * 4 + 1].toInt() and 0xFF) * 255 / a).coerceAtMost(255)
+            val r = ((bytes[i * 4 + 2].toInt() and 0xFF) * 255 / a).coerceAtMost(255)
+            pixels[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+        }
+    }
+
     enum class Config { ARGB_8888, RGB_565, ALPHA_8, HARDWARE, RGBA_F16 }
 
     val width: Int get() = w
@@ -48,6 +104,29 @@ class Bitmap internal constructor(
         @JvmStatic
         fun createBitmap(colors: IntArray, width: Int, height: Int, config: Config): Bitmap =
             Bitmap(width, height, colors.copyOf(width * height))
+
+        @JvmStatic
+        fun createBitmap(src: Bitmap, x: Int, y: Int, width: Int, height: Int): Bitmap {
+            val out = IntArray(width * height)
+            src.getPixels(out, 0, width, x, y, width, height)
+            return Bitmap(width, height, out)
+        }
+
+        /** [src]'s region turned by [matrix] (rotations, flips, scales), as Android's. */
+        @JvmStatic
+        fun createBitmap(src: Bitmap, x: Int, y: Int, width: Int, height: Int, matrix: Matrix?, filter: Boolean): Bitmap {
+            val region = if (x == 0 && y == 0 && width == src.w && height == src.h) src else createBitmap(src, x, y, width, height)
+            if (matrix == null || matrix.isIdentity) return region
+            val bounds = matrix.mapRect(0f, 0f, width.toFloat(), height.toFloat())
+            val outW = kotlin.math.round(bounds[2] - bounds[0]).toInt().coerceAtLeast(1)
+            val outH = kotlin.math.round(bounds[3] - bounds[1]).toInt().coerceAtLeast(1)
+            val out = createBitmap(outW, outH, Config.ARGB_8888)
+            val canvas = Canvas(out)
+            canvas.translate(-bounds[0], -bounds[1])
+            canvas.concat(matrix)
+            canvas.drawBitmap(region, 0f, 0f, Paint(if (filter) Paint.FILTER_BITMAP_FLAG else 0))
+            return out
+        }
 
         /** Box-filtered (when shrinking) or nearest (when growing) resample. */
         @JvmStatic

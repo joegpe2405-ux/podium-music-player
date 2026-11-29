@@ -24,6 +24,20 @@ open class Context {
     fun getSharedPreferences(name: String, @Suppress("UNUSED_PARAMETER") mode: Int): SharedPreferences =
         FileSharedPreferences.named(dataRoot, name)
 
+    /** Opens an [Intent.ACTION_VIEW] address in the computer's own browser or app. */
+    fun startActivity(intent: Intent) {
+        val uri = intent.data?.toString()?.takeIf { intent.action == Intent.ACTION_VIEW }
+            ?: throw ActivityNotFoundException(intent.action)
+        val desktop = java.awt.Desktop.getDesktop().takeIf { java.awt.Desktop.isDesktopSupported() }
+            ?: throw ActivityNotFoundException("no desktop browser")
+        desktop.browse(java.net.URI(uri))
+    }
+
+    fun deleteSharedPreferences(name: String): Boolean = FileSharedPreferences.delete(dataRoot, name)
+
+    /** Reads what a Uri names: on desktop, files (file:) and nothing else. */
+    open val contentResolver: ContentResolver get() = ContentResolver
+
     companion object {
         const val MODE_PRIVATE = 0
 

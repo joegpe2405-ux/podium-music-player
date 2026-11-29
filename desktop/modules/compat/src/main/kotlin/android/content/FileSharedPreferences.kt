@@ -117,5 +117,10 @@ internal class FileSharedPreferences(private val file: File) : SharedPreferences
 
         fun named(root: File, name: String): SharedPreferences =
             open.getOrPut(name) { FileSharedPreferences(root.resolve("shared_prefs").resolve("$name.properties")) }
+
+        fun delete(root: File, name: String): Boolean {
+            open.remove(name)
+            return root.resolve("shared_prefs").resolve("$name.properties").delete()
+        }
     }
 }

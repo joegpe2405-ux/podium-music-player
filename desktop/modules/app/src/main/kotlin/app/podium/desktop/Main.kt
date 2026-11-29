@@ -1,0 +1,183 @@
+package app.podium.desktop
+
+import androidx.activity.compose.BackDispatcher
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.MenuBar
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import app.podium.AppGraph
+import app.podium.PodiumApp
+import app.podium.core.interaction.InputRouter
+import app.podium.core.interaction.PodiumInput
+import app.podium.core.interaction.WheelButton
+import app.podium.sources.api.CapabilityAction
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.io.File
+import javax.swing.JFileChooser
+import javax.swing.SwingUtilities
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.system.exitProcess
+
+/**
+ * Podium on Windows: the same device (D-26) in a window. The mouse works the Wheel as a finger
+ * does; the mouse wheel turns it; the keyboard has its buttons (see [KeyWheel]).
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+fun main() = application {
+    val graph = remember { AppGraph() }
+    val router = remember { InputRouter() }
+    val keys = remember { KeyWheel(router) }
+    val turnOff = {
+        graph.prepareToTurnOff()
+        exitApplication()
+        // libVLC's threads shouldn't keep the process alive once the window is gone.
+        Thread({ Thread.sleep(1_500); exitProcess(0) }, "podium-exit").apply { isDaemon = true }.start()
+    }
+    LaunchedEffect(Unit) { graph.startListening() }
+    val state = rememberWindowState(size = DpSize(430.dp, 900.dp), position = WindowPosition.PlatformDefault)
+    Window(
+        onCloseRequest = turnOff,
+        title = "Podium",
+        icon = painterResource("podium-icon.png"),
+        state = state,
+        onKeyEvent = keys::onKey,
+    ) {
+        window.minimumSize = java.awt.Dimension(320, 600)
+        MenuBar {
+            Menu("Music") {
+                Item("Add a music folder…", onClick = { chooseFolder { graph.localSource.addRoot(it) } })
+                Item("Scan folders again", onClick = { graph.localSource.refresh() })
+            }
+            Menu("Wheel") {
+                Item("Menu (Esc)", onClick = { keys.press(WheelButton.MENU) })
+                Item("Play or pause (Space)", onClick = { keys.press(WheelButton.PLAY_PAUSE) })
+                Item("Previous (←)", onClick = { keys.press(WheelButton.PREVIOUS) })
+                Item("Next (→)", onClick = { keys.press(WheelButton.NEXT) })
+                Item("Select (Enter, hold for more)", onClick = { keys.press(WheelButton.CENTER) })
+            }
+        }
+        Box(
+            Modifier.fillMaxSize().onPointerEvent(PointerEventType.Scroll) { event ->
+                keys.scroll(event.changes.sumOf { it.scrollDelta.y.toDouble() }.toFloat())
+            },
+        ) {
+            PodiumApp(
+                graph,
+                onSourceAction = { action ->
+                    when (action) {
+                        is CapabilityAction.SignIn -> graph.onlineService.signIn()
+                        // Windows needs no permission for music folders, and no app to install.
+                        is CapabilityAction.RequestPermission -> graph.onPermissionsChanged()
+                        is CapabilityAction.InstallApp -> Unit
+                    }
+                },
+                onTurnOff = turnOff,
+                inputRouter = router,
+            )
+        }
+    }
+}
+
+/** The system's folder chooser, then [then] with the folder picked (if any). */
+private fun chooseFolder(then: (File) -> Unit) {
+    SwingUtilities.invokeLater {
+        val chooser = JFileChooser(File(System.getProperty("user.home"), "Music")).apply {
+            dialogTitle = "Add a music folder"
+            fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+        }
+        if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) then(chooser.selectedFile)
+    }
+}
+
+/**
+ * The Wheel on a keyboard and mouse (interaction-model.md §2: every input device produces the same
+ * semantic input). ↑/↓ and the mouse wheel turn it; Enter is the centre (held: the long press);
+ * Space plays or pauses; ←/→ are previous and next (held: scan); Esc and Backspace are MENU (held:
+ * Home); the keyboard's media keys work too.
+ */
+private class KeyWheel(private val router: InputRouter) {
+    private val scope = CoroutineScope(Dispatchers.Main)
+    private val held = HashMap<WheelButton, Job>()
+    private val longPressed = HashSet<WheelButton>()
+    private var scrolled = 0f
+
+    fun press(button: WheelButton) {
+        router.dispatch(PodiumInput.Press(button))
+    }
+
+    fun scroll(delta: Float) {
+        scrolled += delta
+        val detents = scrolled.roundToInt()
+        if (detents != 0) {
+            scrolled -= detents
+            router.dispatch(PodiumInput.Rotate(detents, velocity = abs(detents) * 8f))
+        }
+    }
+
+    fun onKey(event: KeyEvent): Boolean {
+        val down = event.type == KeyEventType.KeyDown
+        val up = event.type == KeyEventType.KeyUp
+        when (event.key) {
+            Key.DirectionDown -> if (down) router.dispatch(PodiumInput.Rotate(1, velocity = 6f))
+            Key.DirectionUp -> if (down) router.dispatch(PodiumInput.Rotate(-1, velocity = 6f))
+            Key.MediaPlayPause -> if (down) press(WheelButton.PLAY_PAUSE)
+            Key.MediaNext -> if (down) press(WheelButton.NEXT)
+            Key.MediaPrevious -> if (down) press(WheelButton.PREVIOUS)
+            Key.Escape -> if (down && !BackDispatcher.dispatch()) hold(WheelButton.MENU, true) else if (up) hold(WheelButton.MENU, false)
+            else -> {
+                val button = when (event.key) {
+                    Key.Enter, Key.NumPadEnter -> WheelButton.CENTER
+                    Key.Spacebar -> WheelButton.PLAY_PAUSE
+                    Key.DirectionLeft -> WheelButton.PREVIOUS
+                    Key.DirectionRight -> WheelButton.NEXT
+                    Key.Backspace -> WheelButton.MENU
+                    else -> return false
+                }
+                if (down) hold(button, true) else if (up) hold(button, false)
+            }
+        }
+        return true
+    }
+
+    /** A press on release, or a long press once held (then a release), as the Wheel's own tracker. */
+    private fun hold(button: WheelButton, isDown: Boolean) {
+        if (isDown) {
+            if (held.containsKey(button)) return // the key's auto-repeat
+            held[button] = scope.launch {
+                delay(LONG_PRESS_MS)
+                longPressed += button
+                router.dispatch(PodiumInput.LongPress(button))
+            }
+        } else {
+            val job = held.remove(button) ?: return
+            job.cancel()
+            if (longPressed.remove(button)) router.dispatch(PodiumInput.Release(button)) else press(button)
+        }
+    }
+
+    private companion object {
+        const val LONG_PRESS_MS = 500L
+    }
+}

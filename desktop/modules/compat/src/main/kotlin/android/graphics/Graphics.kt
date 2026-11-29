@@ -16,7 +16,48 @@ import androidx.compose.ui.graphics.skiaShader
 // (the Now Playing line): Canvas, Paint, Path, Shader, RadialGradient and Typeface, over Skia.
 
 /** Wraps a Skia canvas (Compose desktop's `nativeCanvas`) with Android's drawing calls. */
-class Canvas(val skia: org.jetbrains.skia.Canvas) {
+class Canvas private constructor(
+    val skia: org.jetbrains.skia.Canvas,
+    private val target: Bitmap?,
+    private val backing: org.jetbrains.skia.Bitmap?,
+) {
+    constructor(skia: org.jetbrains.skia.Canvas) : this(skia, null, null)
+
+    private constructor(target: Bitmap, backing: org.jetbrains.skia.Bitmap) : this(org.jetbrains.skia.Canvas(backing), target, backing)
+
+    /** Draws into [bitmap]: every draw call writes its pixels back. */
+    constructor(bitmap: Bitmap) : this(bitmap, bitmap.toSkiaPremul())
+
+    private fun sync() {
+        if (target != null && backing != null) target.loadFromSkiaPremul(backing)
+    }
+
+    fun drawColor(color: Int) {
+        skia.clear(color)
+        sync()
+    }
+
+    fun drawBitmap(bitmap: Bitmap, left: Float, top: Float, paint: Paint?) {
+        val image = org.jetbrains.skia.Image.makeFromBitmap(bitmap.toSkiaPremul().apply { setImmutable() })
+        val p = paint?.skia ?: org.jetbrains.skia.Paint()
+        if (bitmap.alphaOnly) {
+            // An alpha mask takes the paint's colour, as Android's ALPHA_8 bitmaps do.
+            val tinted = org.jetbrains.skia.Paint().apply {
+                isAntiAlias = p.isAntiAlias
+                maskFilter = p.maskFilter
+                colorFilter = org.jetbrains.skia.ColorFilter.makeBlend(p.color, org.jetbrains.skia.BlendMode.SRC_IN)
+            }
+            skia.drawImage(image, left, top, tinted)
+        } else {
+            skia.drawImage(image, left, top, p)
+        }
+        sync()
+    }
+
+    fun concat(matrix: Matrix) {
+        skia.concat(matrix.skia())
+    }
+
     fun save(): Int = skia.save()
     fun restore() {
         skia.restore()
@@ -41,6 +82,7 @@ class Canvas(val skia: org.jetbrains.skia.Canvas) {
     }
     fun drawPath(path: Path, paint: Paint) {
         skia.drawPath(path.snapshot(), paint.skia)
+        sync()
     }
     fun drawLine(startX: Float, startY: Float, stopX: Float, stopY: Float, paint: Paint) {
         skia.drawLine(startX, startY, stopX, stopY, paint.skia)
@@ -57,9 +99,11 @@ class Canvas(val skia: org.jetbrains.skia.Canvas) {
     fun drawLines(pts: FloatArray, paint: Paint) = drawLines(pts, 0, pts.size, paint)
     fun drawCircle(cx: Float, cy: Float, radius: Float, paint: Paint) {
         skia.drawCircle(cx, cy, radius, paint.skia)
+        sync()
     }
     fun drawRect(left: Float, top: Float, right: Float, bottom: Float, paint: Paint) {
         skia.drawRect(Rect.makeLTRB(left, top, right, bottom), paint.skia)
+        sync()
     }
 }
 
@@ -101,6 +145,12 @@ class Paint() {
     constructor(flags: Int) : this() {
         skia.isAntiAlias = flags and ANTI_ALIAS_FLAG != 0
     }
+
+    var maskFilter: MaskFilter? = null
+        set(value) {
+            field = value
+            skia.maskFilter = value?.skia
+        }
 
     enum class Style { FILL, STROKE, FILL_AND_STROKE }
     enum class Cap { BUTT, ROUND, SQUARE }
@@ -184,6 +234,7 @@ class Paint() {
 
     companion object {
         const val ANTI_ALIAS_FLAG = 1
+        const val FILTER_BITMAP_FLAG = 2
     }
 }
 

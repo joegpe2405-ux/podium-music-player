@@ -1,7 +1,5 @@
 package app.podium
 
-import android.app.Activity
-import android.content.Intent
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -61,14 +59,12 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
@@ -400,7 +396,13 @@ private fun titleOf(dest: Dest, graph: AppGraph): String = when (dest) {
  * through to the global handlers here.
  */
 @Composable
-fun PodiumApp(graph: AppGraph, onSourceAction: (CapabilityAction) -> Unit, onTurnOff: () -> Unit = {}) {
+fun PodiumApp(
+    graph: AppGraph,
+    onSourceAction: (CapabilityAction) -> Unit,
+    onTurnOff: () -> Unit = {},
+    /** Where the Wheel's input goes; a host with its own keys or wheel (the Windows window) passes one in. */
+    inputRouter: InputRouter? = null,
+) {
     val appearance by graph.deviceSettings.appearance.collectAsStateWithLifecycle()
     val preview by graph.deviceSettings.preview.collectAsStateWithLifecycle()
     val effective = preview ?: appearance
@@ -454,7 +456,7 @@ fun PodiumApp(graph: AppGraph, onSourceAction: (CapabilityAction) -> Unit, onTur
                 if (place != null) graph.debugOpen.value = null
             }
         }
-        val router = remember { InputRouter() }
+        val router = remember(inputRouter) { inputRouter ?: InputRouter() }
         val overlay = remember { OverlayHost() }
         // A moment that takes the whole display (D-104): Now Playing's vinyl.
         val immersive = remember { ImmersiveHost() }
@@ -464,9 +466,8 @@ fun PodiumApp(graph: AppGraph, onSourceAction: (CapabilityAction) -> Unit, onTur
         val hapticProfile by graph.deviceSettings.hapticProfile.collectAsStateWithLifecycle()
         val clicksOn by graph.deviceSettings.clicks.collectAsStateWithLifecycle()
         val feedback = remember(hapticProfile, clicksOn) { Feedback(profile = hapticProfile, clicker = if (clicksOn) graph.sounds else Clicker.Silent) }
-        val view = LocalView.current
         // One haptic engine for the whole app (D-105): its capabilities found once, its effects kept.
-        val hapticEngine = remember(view) { HapticEngine(view.context, view) }
+        val hapticEngine = rememberAppHapticEngine()
         val haptics = remember(hapticEngine, feedback) { PodiumHaptics(hapticEngine, feedback) }
         // Add to playlist (D-106), from the library's song menus and Now Playing.
         val playlistPicker = remember(navigator, haptics) { PlaylistPicker(graph.playlists, haptics, graph.appScope) { navigator.push(Dest.NamePlaylist()) } }
@@ -1400,19 +1401,6 @@ private fun GlobalInput(
     }
 }
 
-/** Status- and navigation-bar icons follow the body: dark icons on Silver and Glacier blue. */
-@Composable
-private fun SystemBarIcons(darkIcons: Boolean) {
-    val view = LocalView.current
-    SideEffect {
-        val window = (view.context as? Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = darkIcons
-            isAppearanceLightNavigationBars = darkIcons
-        }
-    }
-}
-
 /** One move along the paper (SPATIAL, D-65). */
 private const val PaperTransitionMillis = PodiumMotion.SpatialMillis
 
@@ -1657,9 +1645,7 @@ private fun rememberOnlineActions(graph: AppGraph, navigator: Navigator): Online
 
             override fun share(track: Track) {
                 val link = track.source.providerUri ?: return
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, "${track.title} by ${track.artistDisplay}\n$link")
-                context.startActivity(Intent.createChooser(send, "Share ${track.title}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                shareText(context, "${track.title} by ${track.artistDisplay}\n$link", "Share ${track.title}")
             }
 
             override val nowPlaying: StateFlow<Track?> = controller.snapshot
