@@ -2,7 +2,7 @@
 // solo incluye los módulos puros de Kotlin y el módulo :desktop:app,
 // así que no necesita el Android SDK.
 pluginManagement {
-    includeBuild("../build-logic")
+    includeBuild("build-logic")
     repositories {
         google()
         mavenCentral()
@@ -43,5 +43,15 @@ shared(":sources:api")
 shared(":sources:youtubemusic")
 shared(":sources:addon")
 shared(":player:api")
+
+/** Módulo de escritorio que comparte el código de su gemelo de Android (ver sharedSources). */
+fun desktop(path: String) {
+    include(path)
+    project(path).projectDir = file("modules").resolve(path.removePrefix(":").replace(':', '-'))
+}
+
+desktop(":compat")
+desktop(":core:interaction")
+desktop(":core:designsystem")
 
 include(":app")
