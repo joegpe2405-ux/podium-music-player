@@ -31,7 +31,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v4
       - name: Compile and unit-test the Android app
-        run: ./gradlew --no-daemon :app:compileDebugKotlin testDebugUnitTest
+        run: bash ./gradlew --no-daemon :app:compileDebugKotlin testDebugUnitTest
 
   msi:
     runs-on: windows-latest
