@@ -20,6 +20,10 @@ open class Context {
 
     fun getDir(name: String, @Suppress("UNUSED_PARAMETER") mode: Int): File = dir("app_$name")
 
+    /** Preferences kept in `shared_prefs/<name>.properties` (see FileSharedPreferences). */
+    fun getSharedPreferences(name: String, @Suppress("UNUSED_PARAMETER") mode: Int): SharedPreferences =
+        FileSharedPreferences.named(dataRoot, name)
+
     companion object {
         const val MODE_PRIVATE = 0
 
