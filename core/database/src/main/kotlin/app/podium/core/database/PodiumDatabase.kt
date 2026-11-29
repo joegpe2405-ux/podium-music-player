@@ -3,13 +3,10 @@ package app.podium.core.database
 import android.content.Context
 import androidx.room3.AutoMigration
 import androidx.room3.Database
-import androidx.room3.Room
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomRawQuery
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
-import kotlinx.coroutines.Dispatchers
 import java.io.File
 
 @Database(
@@ -58,23 +55,10 @@ abstract class PodiumDatabase : RoomDatabase() {
          * The app's database (ADR-004): Room 3 on bundled SQLite, so FTS5 is there on every API
          * level. Before a schema upgrade the file is copied aside (see [DatabaseBackup]).
          */
-        fun create(context: Context): PodiumDatabase {
-            val file = context.getDatabasePath(FILE_NAME)
-            DatabaseBackup.beforeOpen(file, VERSION)
-            return Room.databaseBuilder(context, PodiumDatabase::class.java, file.absolutePath)
-                .setDriver(BundledSQLiteDriver())
-                .setQueryCoroutineContext(Dispatchers.IO)
-                .addCallback(Fts.Callback)
-                .build()
-        }
+        fun create(context: Context): PodiumDatabase = openPodiumDatabase(context)
 
         /** The same database in memory, for tests: same driver, same search index. */
-        fun createInMemory(context: Context): PodiumDatabase =
-            Room.inMemoryDatabaseBuilder(context, PodiumDatabase::class.java)
-                .setDriver(BundledSQLiteDriver())
-                .setQueryCoroutineContext(Dispatchers.IO)
-                .addCallback(Fts.Callback)
-                .build()
+        fun createInMemory(context: Context): PodiumDatabase = openInMemoryPodiumDatabase(context)
     }
 }
 

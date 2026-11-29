@@ -30,7 +30,7 @@ fun shared(path: String) {
 }
 
 // Las carpetas padre (:core, :sources, :player) viven en la raíz del repo.
-listOf(":core", ":sources", ":player").forEach { parent ->
+listOf(":core", ":sources", ":player", ":feature").forEach { parent ->
     include(parent)
     project(parent).projectDir = file("..").resolve(parent.removePrefix(":"))
 }
@@ -53,5 +53,10 @@ fun desktop(path: String) {
 desktop(":compat")
 desktop(":core:interaction")
 desktop(":core:designsystem")
+desktop(":core:database")
+desktop(":feature:settings")
+desktop(":feature:online")
+desktop(":feature:nowplaying")
+desktop(":feature:library")
 
 include(":app")
