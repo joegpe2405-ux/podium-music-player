@@ -89,6 +89,15 @@ private fun runPodium() = application {
                 keys.scroll(event.changes.sumOf { it.scrollDelta.y.toDouble() }.toFloat())
             },
         ) {
+            val deskSettings = app.podium.feature.settings.DeskSettings(
+                dark = dark,
+                toggleDark = {
+                    dark = !dark
+                    prefs.putBoolean("dark", dark)
+                },
+                addFolder = { chooseFolder { graph.localSource.addRoot(it) } },
+            )
+            androidx.compose.runtime.CompositionLocalProvider(app.podium.feature.settings.LocalDeskSettings provides deskSettings) {
             PodiumApp(
                 graph,
                 onSourceAction = { action ->
@@ -104,16 +113,10 @@ private fun runPodium() = application {
                 // The wide, 16:9 Podium (D-112).
                 form = DeviceForm.DESK,
                 darkTheme = dark,
-                // The window's keys on the top bar (D-112), in place of a menu bar.
+                // The account on the top bar (D-112); light/dark and adding a folder live in Settings.
                 deskAccount = { app.podium.DeskAccount(graph.youtubeMusic, graph) },
-                deskActions = {
-                    DeskIconButton(PodiumSymbol.Library, "Add a music folder", onClick = { chooseFolder { graph.localSource.addRoot(it) } })
-                    DeskIconButton(PodiumSymbol.Contrast, if (dark) "Light" else "Dark", onClick = {
-                        dark = !dark
-                        prefs.putBoolean("dark", dark)
-                    })
-                },
             )
+            }
         }
     }
 }

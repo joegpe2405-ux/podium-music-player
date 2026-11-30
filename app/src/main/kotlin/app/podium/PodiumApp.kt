@@ -963,7 +963,8 @@ private fun ScreenOs(
                     depth = backStack.size,
                     canGoBack = backStack.size > 1,
                     onBack = { navigator.pop() },
-                    playing = if (snapshot.isActive) snapshot.intent == PlayIntent.PLAY else null,
+                    // The desk shows the playing song beside the places; the header keeps only its title (D-112).
+                    playing = if (snapshot.isActive && LocalDeviceForm.current != DeviceForm.DESK) snapshot.intent == PlayIntent.PLAY else null,
                     output = output.indicator(),
                     clock = immersive,
                     battery = if (immersive && titleBarBattery) battery else null,
