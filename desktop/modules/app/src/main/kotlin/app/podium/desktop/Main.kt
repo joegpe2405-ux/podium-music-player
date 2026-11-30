@@ -22,6 +22,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import app.podium.core.designsystem.shell.DeviceForm
 import app.podium.AppGraph
 import app.podium.PodiumApp
 import app.podium.core.interaction.InputRouter
@@ -56,7 +57,7 @@ fun main() = application {
         Thread({ Thread.sleep(1_500); exitProcess(0) }, "podium-exit").apply { isDaemon = true }.start()
     }
     LaunchedEffect(Unit) { graph.startListening() }
-    val state = rememberWindowState(size = DpSize(430.dp, 900.dp), position = WindowPosition.PlatformDefault)
+    val state = rememberWindowState(size = DpSize(1280.dp, 720.dp), position = WindowPosition.PlatformDefault)
     Window(
         onCloseRequest = turnOff,
         title = "Podium",
@@ -64,7 +65,7 @@ fun main() = application {
         state = state,
         onKeyEvent = keys::onKey,
     ) {
-        window.minimumSize = java.awt.Dimension(320, 600)
+        window.minimumSize = java.awt.Dimension(960, 540)
         MenuBar {
             Menu("Music") {
                 Item("Add a music folder…", onClick = { chooseFolder { graph.localSource.addRoot(it) } })
@@ -80,6 +81,8 @@ fun main() = application {
         }
         Box(
             Modifier.fillMaxSize().onPointerEvent(PointerEventType.Scroll) { event ->
+                // Something that scrolls by itself (the side display's places) keeps its scroll.
+                if (event.changes.any { it.isConsumed }) return@onPointerEvent
                 keys.scroll(event.changes.sumOf { it.scrollDelta.y.toDouble() }.toFloat())
             },
         ) {
@@ -95,6 +98,8 @@ fun main() = application {
                 },
                 onTurnOff = turnOff,
                 inputRouter = router,
+                // The wide, 16:9 Podium (D-112).
+                form = DeviceForm.DESK,
             )
         }
     }

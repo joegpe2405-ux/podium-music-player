@@ -29,7 +29,7 @@ import app.podium.core.designsystem.theme.Spacing
  * which is clipped to the display — nothing on the screen can reach the body.
  *
  * Portrait only (D-108): Podium is held upright, and the app is locked to it, so there is no
- * landscape arrangement to turn into.
+ * landscape arrangement to turn into. The wide Podium on a computer is [DeskLayout] (D-112).
  */
 @Composable
 fun DeviceLayout(

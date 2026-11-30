@@ -1,0 +1,181 @@
+package app.podium
+
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.podium.core.designsystem.component.illuminated
+import app.podium.core.designsystem.component.MiniPlayer
+import app.podium.core.designsystem.component.SectionHeader
+import app.podium.core.designsystem.glass.GlassHost
+import app.podium.core.designsystem.theme.Atmosphere
+import app.podium.core.designsystem.theme.AtmosphereBackground
+import app.podium.core.designsystem.theme.DisplayStyle
+import app.podium.core.designsystem.theme.LocalDisplaySurface
+import app.podium.core.designsystem.theme.PodiumTheme
+import app.podium.core.designsystem.theme.Spacing
+import app.podium.core.designsystem.tonal.ContinuousShape
+import app.podium.core.designsystem.type.PodiumText
+import app.podium.core.interaction.rememberPodiumHaptics
+import app.podium.feature.online.OnlinePlace
+import app.podium.player.api.PlayIntent
+import app.podium.player.api.PlaybackSnapshot
+
+/** One of the desk's side displays (D-112): lit while Podium is on, black while it's off or booting. */
+@Composable
+internal fun BoxScope.DeskDisplay(on: Boolean, content: @Composable BoxScope.() -> Unit) {
+    Crossfade(on, Modifier.matchParentSize(), animationSpec = tween(320), label = "deskDisplay") { lit ->
+        Box(Modifier.fillMaxSize().then(if (lit) Modifier else Modifier.background(Color.Black))) {
+            if (lit) content()
+        }
+    }
+}
+
+/** A place on the side display, and the paper that leads to it from Home. */
+private val PlaceHeight = 38.dp
+
+private data class DeskPlace(val label: String, val path: List<Dest>)
+
+private val LibraryPlaces = listOf(
+    DeskPlace("Cover Flow", listOf(Dest.Home, Dest.Music, Dest.CoverFlow)),
+    DeskPlace("Albums", listOf(Dest.Home, Dest.Music, Dest.Albums)),
+    DeskPlace("Artists", listOf(Dest.Home, Dest.Music, Dest.Artists)),
+    DeskPlace("Songs", listOf(Dest.Home, Dest.Music, Dest.Songs)),
+    DeskPlace("Favorites", listOf(Dest.Home, Dest.Music, Dest.Favorites)),
+    DeskPlace("Playlists", listOf(Dest.Home, Dest.Music, Dest.Playlists)),
+)
+
+private fun online(place: OnlinePlace) =
+    DeskPlace(place.title, listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(place)))
+
+private val OnlinePlaces = listOf(
+    online(OnlinePlace.Home),
+    online(OnlinePlace.Search),
+    online(OnlinePlace.Explore),
+    online(OnlinePlace.Liked),
+    online(OnlinePlace.Playlists),
+    online(OnlinePlace.History),
+)
+
+private val HomePlace = DeskPlace("Home", listOf(Dest.Home))
+private val SettingsPlace = DeskPlace("Settings", listOf(Dest.Home, Dest.Settings))
+
+/**
+ * The side display (D-112): every main place one click away, the way a desktop music app keeps its
+ * library at the side. The place the paper is in is lit, like a focused row; the Wheel keeps
+ * driving the main display. A short, fixed list of places, so it is a plain column, not the paper.
+ */
+@Composable
+internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, navigator: Navigator) {
+    val colors = PodiumTheme.colors
+    val type = PodiumTheme.type
+    val haptics = rememberPodiumHaptics()
+    val onlineStatus by graph.online.status.collectAsStateWithLifecycle()
+    val snapshot by graph.playbackController.snapshot.collectAsStateWithLifecycle()
+    val places = buildList {
+        add(HomePlace)
+        addAll(LibraryPlaces)
+        if (onlineStatus != null) addAll(OnlinePlaces)
+        add(SettingsPlace)
+    }
+    // The deepest place the paper has passed through.
+    val current = places.filter { backStack.size >= it.path.size && it.path.indices.all { i -> backStack[i] == it.path[i] } }
+        .maxByOrNull { it.path.size }
+    val onNowPlaying = backStack.last() == Dest.NowPlaying || backStack.last() == Dest.Lyrics || backStack.last() == Dest.UpNext
+
+    @Composable
+    fun Place(label: String, lit: Boolean, onClick: () -> Unit) {
+        // Glass marks the place with a soft wash (its lens); the matte displays light the text (D-29).
+        val glass = colors.style == DisplayStyle.GLASS
+        val wash = if (lit && glass) Modifier.background(colors.labelPrimary.copy(alpha = 0.08f), ContinuousShape(10.dp)) else Modifier
+        val color = when {
+            lit -> colors.labelPrimary
+            glass -> colors.labelPrimary.copy(alpha = 0.78f)
+            else -> colors.labelSecondary
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.s)
+                .then(wash)
+                // Never takes the keyboard's focus: Enter and Space belong to the Wheel.
+                .focusProperties { canFocus = false }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    haptics.navigate(forward = true)
+                    onClick()
+                }
+                .heightIn(min = PlaceHeight)
+                .padding(horizontal = Spacing.m),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            PodiumText(label, illuminated(if (lit) type.rowFocused else type.row, lit), color)
+        }
+    }
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.s)) {
+        Place(HomePlace.label, !onNowPlaying && current == HomePlace) { navigator.jumpTo(HomePlace.path) }
+        if (snapshot.isActive) Place("Now Playing", onNowPlaying) { navigator.showNowPlaying() }
+        SectionHeader("Music")
+        LibraryPlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
+        if (onlineStatus != null) {
+            SectionHeader("Online")
+            OnlinePlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
+        }
+        SectionHeader("Podium")
+        Place(SettingsPlace.label, !onNowPlaying && current == SettingsPlace) { navigator.jumpTo(SettingsPlace.path) }
+    }
+}
+
+/** The deck's strip (D-112): the playing song, as the mini player; it opens Now Playing. */
+@Composable
+internal fun BoxScope.DeskNowPlaying(graph: AppGraph, snapshot: PlaybackSnapshot, navigator: Navigator, atmosphere: Atmosphere) {
+    val colors = PodiumTheme.colors
+    val controller = graph.playbackController
+    val glass = colors.style == DisplayStyle.GLASS
+    val surface = LocalDisplaySurface.current
+    GlassHost(
+        modifier = Modifier.matchParentSize(),
+        content = { if (glass && surface == null) AtmosphereBackground(atmosphere, Modifier.fillMaxSize()) },
+        functional = {
+            val item = snapshot.item
+            if (item != null && snapshot.isActive) {
+                MiniPlayer(
+                    title = item.title,
+                    subtitle = item.artistDisplay,
+                    artworkUri = item.artworkUri,
+                    isPlaying = snapshot.intent == PlayIntent.PLAY,
+                    progress = {
+                        val duration = item.durationMs ?: 0L
+                        if (duration <= 0) 0f else (controller.positionMs().toFloat() / duration).coerceIn(0f, 1f)
+                    },
+                    onOpen = navigator::showNowPlaying,
+                    onPlayPause = controller::togglePlayPause,
+                    onNext = controller::next,
+                    modifier = Modifier.align(Alignment.Center).padding(Spacing.edge).fillMaxWidth(),
+                )
+            } else {
+                PodiumText("Nothing playing", PodiumTheme.type.footnote, colors.labelTertiary, Modifier.align(Alignment.Center))
+            }
+        },
+    )
+}

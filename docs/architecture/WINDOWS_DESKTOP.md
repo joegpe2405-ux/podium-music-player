@@ -39,6 +39,13 @@ into `*.android.kt` siblings, without changing what they do on the phone: `Theme
 `PodiumApp` (the haptic engine, the system bars, the share sheet). `PodiumApp` also takes an optional
 `InputRouter`, so the window can feed it the keyboard and the mouse wheel.
 
+## The desk (D-112)
+
+On Windows Podium is built wide, 16:9 (`DeviceForm.DESK`, `DeskLayout`): a side display with the
+places, the main display with the usual paper, and a deck along the bottom with the playing song,
+the Wheel, the lights and the power button. `Main.kt` passes `form = DeviceForm.DESK`; the phone keeps
+the handheld form.
+
 ## What's different on Windows
 
 | | Android | Windows |
@@ -53,6 +60,7 @@ into `*.android.kt` siblings, without changing what they do on the phone: `Theme
 | Haptics | The vibrator | None |
 | Sounds | SoundPool | Java Sound, the same chord and clicks as WAV |
 | Updates | Android's installer | The release page in the browser |
+| Layout | The handheld: one screen above the Wheel | The desk: side display, main display, deck with the Wheel (D-112) |
 | Input | Touch on the Wheel | The mouse on the Wheel; ↑/↓ and the mouse wheel turn it; Enter is the centre (hold for more), Space plays or pauses, ←/→ previous and next, Esc and Backspace are MENU |
 
 **Not on Windows yet:** crossfade, the equaliser and effects, autoplay after the queue, the audio

@@ -90,7 +90,7 @@ const val DisplayTestTag = "podium-display"
 const val StatusTestTag = "podium-status"
 /** The title bar's height: its housings with the edge margin above and below (D-103). */
 val ScreenHeaderHeight: Dp = Spacing.titleBar
-private val BezelWidth = 3.dp
+internal val BezelWidth = 3.dp
 
 /**
  * The display set into the device (D-26): a black bezel window, the panel inside it with its own

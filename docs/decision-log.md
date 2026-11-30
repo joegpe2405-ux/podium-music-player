@@ -2154,3 +2154,26 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   display); a folder of tagged MP3s appears in Songs and opens Now Playing; the packaged app image
   starts; GraalJS loads yt-dlp-ejs in 1.4 s. Not verified here: sound (no VLC in that environment),
   YouTube Music (not reachable from it), and the `.msi` (built by the Windows workflow).
+
+### D-112 · The wide Podium on a computer (16:9 desk)
+- **Context:** the owner (2026-11-30) asked for the Windows app in 16:9, laid out like a desktop
+  music app (places at the side, the music in the middle, the playing song along the bottom) while
+  keeping Podium's essence and look. Android stays as it is.
+- **Decision:** a second device form, `DeviceForm.DESK`, built by `DeskLayout` and chosen by the
+  Windows window (1280×720 by default, 960×540 at least). The handheld (`DeviceLayout`, D-26) is
+  still the default and the only form on the phone.
+  - **Two displays side by side in the body.** A narrow side display lists the places (Home, Now
+    Playing, Music's six, Online's six when online is there, Settings), one click each; the place the
+    paper is in is lit like a focused row (Glass adds its soft wash). It is a fixed, short column, so
+    it doesn't use the paper. The main display holds the same paper, screens and transitions as the
+    handheld, only wider.
+  - **The deck** along the bottom: the playing song on its own strip (the mini player, which then
+    leaves the main display), the Wheel in the middle, the lights and the power button at the right.
+    Every display is a `VirtualScreen` in the chosen theme; the body and the Wheel keep the finish.
+  - This is the one exception to "the whole UI lives inside one screen above the Wheel" (D-26), and
+    only on the desk. The Wheel and the keys still drive the main display; the side display never
+    takes the keyboard's focus (nor do the mini player's and the title bar's keys), so Enter and Space
+    always reach the Wheel after a click.
+- **Verified:** on a 1280×720 virtual display, Glass and Carbon: Home, Cover Flow, Albums, Favorites,
+  Settings ▸ Appearance ▸ Theme and Now Playing, reached from the side display and the keys.
+

@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -63,6 +64,7 @@ fun GlassIconButton(symbol: PodiumSymbol, contentDescription: String, onClick: (
         modifier
             .size(40.dp)
             .glass(GlassMaterial.Control, CircleShape)
+            .focusProperties { canFocus = false }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
             .semantics {
                 role = Role.Button
@@ -157,6 +159,7 @@ fun MiniPlayer(
             // A large surface goes down only a little; its own keys go further (TACTILE, D-65).
             .pressFeedback(0.985f)
             .glass(GlassMaterial.Floating, if (colors.isIndustrial) RoundedCornerShape(3.dp) else ContinuousShape(EdgeCorner))
+            .focusProperties { canFocus = false }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 haptics.navigate(forward = true)
                 onOpen()
@@ -179,7 +182,8 @@ fun MiniPlayer(
                 Modifier
                     .size(MiniPlayerKeyWidth, Spacing.miniPlayer)
                     .pressFeedback(0.86f)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            .focusProperties { canFocus = false }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                         haptics.playPause(playing = !isPlaying)
                         onPlayPause()
                     }
@@ -196,7 +200,8 @@ fun MiniPlayer(
                     Modifier
                         .size(MiniPlayerKeyWidth, Spacing.miniPlayer)
                         .pressFeedback(0.86f)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            .focusProperties { canFocus = false }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                             haptics.skip(forward = true)
                             onNext()
                         }
