@@ -312,7 +312,7 @@ internal fun DeskControls(graph: AppGraph, snapshot: PlaybackSnapshot, navigator
     val favorites by graph.favorites.favorites.collectAsStateWithLifecycle()
     val liked = item != null && item.trackId in favorites
     Row(
-        Modifier.padding(end = Spacing.s),
+        Modifier,
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {

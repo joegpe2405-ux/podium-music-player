@@ -744,13 +744,12 @@ fun PodiumApp(
                         StatusLeds(battery, DiskActivity.pulses, palette)
                     }
                     if (form == DeviceForm.DESK) {
-                        // The wide Podium on a computer (D-112): the places beside the paper, the Wheel on the deck.
+                        // The wide Podium on a computer (D-112): the places beside the paper, no Wheel.
                         DeskLayout(
                             modifier = Modifier.fillMaxSize(),
                             sidebar = { DeskDisplay(on = power == Power.ON) { DeskSidebar(graph, backStack, navigator) } },
                             screen = screenContent,
                             nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskNowPlaying(graph, snapshot, navigator, atmosphere) } },
-                            wheel = wheelContent,
                             topBar = { DeskTopBar(graph, navigator, searchRequests, deskActions, deskAccount) },
                             controls = { DeskControls(graph, snapshot, navigator) },
                         )
@@ -768,7 +767,8 @@ fun PodiumApp(
                 },
             )
           }
-          GuideTour(guide, palette)
+          // The tour teaches the Wheel, which the desk doesn't have (D-112).
+          if (form != DeviceForm.DESK) GuideTour(guide, palette) else LaunchedEffect(guide.step) { if (guide.step != null) guide.skip() }
           if (turningOff) Farewell(onFinished = onTurnOff)
          }
          }
@@ -849,7 +849,12 @@ private fun ScreenOs(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The mini player sits the edge margin above the display's bottom, with the same margin
         // above it to the content (D-103).
-        val miniBlock = if (miniPlayerVisible) Spacing.miniPlayer + Spacing.edge * 2 else Spacing.edge
+        val miniBlock = when {
+            // The desk's volume and keys sit at the display's foot (D-112): the paper keeps clear of them.
+            LocalDeviceForm.current == DeviceForm.DESK -> app.podium.core.designsystem.shell.DeskControlsHeight + Spacing.edge * 2
+            miniPlayerVisible -> Spacing.miniPlayer + Spacing.edge * 2
+            else -> Spacing.edge
+        }
         val insets = ScreenInsets(top = ScreenHeaderHeight, bottom = miniBlock)
         val density = LocalDensity.current
         val screenHeight = maxHeight

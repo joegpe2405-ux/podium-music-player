@@ -5,7 +5,7 @@ import java.io.File
 
 /**
  * The listener's own Firefox session for a site (D-112), read from Firefox's cookie store on this
- * computer, so signing in on Windows is "sign in in Firefox, then one click" (as `--cookies-from-
+ * computer (or a browser built on Firefox: Zen, Floorp, LibreWolf, Waterfox, which keep the same store), so signing in on Windows is "sign in in Firefox, then one click" (as `--cookies-from-
  * browser` does for yt-dlp). Firefox keeps its cookies unencrypted in each profile's
  * `cookies.sqlite`; the file is copied (with its write-ahead log) before reading, because Firefox
  * holds it open. Chrome and Edge seal theirs to the browser itself, so they can't be read this way.
@@ -40,11 +40,23 @@ internal object FirefoxSession {
         return Result.Missing(if (readAny) Miss.NOT_SIGNED_IN else Miss.UNREADABLE)
     }
 
+    /** Whether this computer has a Firefox-family browser profile Podium can read. */
+    fun available(): Boolean = profiles().isNotEmpty()
+
     /** Every profile folder with a cookie store, the most recently used first. */
     private fun profiles(): List<File> {
         val home = File(System.getProperty("user.home"))
         val roots = buildList {
-            System.getenv("APPDATA")?.let { add(File(it, "Mozilla/Firefox/Profiles")) }
+            System.getenv("APPDATA")?.let { appData ->
+                add(File(appData, "Mozilla/Firefox/Profiles"))
+                // Browsers built on Firefox keep the same cookie store under their own folder: Zen
+                // ("zen/Profiles"), Floorp, LibreWolf, Waterfox, Mullvad Browser... Any "Profiles"
+                // one or two levels into AppData is looked at.
+                File(appData).listFiles()?.filter { it.isDirectory }?.forEach { app ->
+                    add(File(app, "Profiles"))
+                    app.listFiles()?.filter { it.isDirectory }?.forEach { add(File(it, "Profiles")) }
+                }
+            }
             // Firefox from the Microsoft Store keeps its profiles inside its package.
             System.getenv("LOCALAPPDATA")?.let { local ->
                 File(local, "Packages").listFiles { f -> f.name.startsWith("Mozilla.Firefox") }
@@ -54,7 +66,7 @@ internal object FirefoxSession {
             add(File(home, ".mozilla/firefox"))
             add(File(home, "snap/firefox/common/.mozilla/firefox"))
         }
-        return roots.flatMap { it.listFiles()?.toList().orEmpty() }
+        return roots.distinctBy { it.absolutePath.lowercase() }.flatMap { it.listFiles()?.toList().orEmpty() }
             .filter { File(it, "cookies.sqlite").isFile }
             .sortedByDescending { File(it, "cookies.sqlite").lastModified() }
     }
@@ -70,10 +82,13 @@ internal object FirefoxSession {
             try {
                 val now = System.currentTimeMillis()
                 val found = LinkedHashMap<String, String>()
-                // The site itself and its subdomains, outside containers and private partitions.
+                // The site itself and its subdomains, never a third-party partition or a private window.
+                // The default container first; a container's (Zen's spaces can have one) only for a
+                // cookie the default one lacks.
                 val sql = "SELECT name, value, expiry, host FROM moz_cookies " +
-                    "WHERE (host = ? OR host = ? OR host LIKE ?) AND originAttributes = '' " +
-                    "ORDER BY length(host) DESC"
+                    "WHERE (host = ? OR host = ? OR host LIKE ?) " +
+                    "AND originAttributes NOT LIKE '%partitionKey%' AND originAttributes NOT LIKE '%privateBrowsingId=1%' " +
+                    "ORDER BY (originAttributes = '') DESC, length(host) DESC"
                 connection.prepare(sql).use { st ->
                     st.bindText(1, domain)
                     st.bindText(2, ".$domain")

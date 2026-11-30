@@ -53,10 +53,12 @@ enum class DeviceForm { HANDHELD, DESK }
 val LocalDeviceForm = staticCompositionLocalOf { DeviceForm.HANDHELD }
 
 /**
- * The desk arrangement (D-112). Two displays set side by side in the body: a narrow one for the
- * places ([sidebar]) and the main one ([screen]), which holds the same paper as the handheld. Below
- * them the deck: [nowPlaying] on its own strip at the left and the Wheel in the middle. Each display
- * is a [VirtualScreen] in the chosen theme; the body and the Wheel keep the chosen finish.
+ * The desk arrangement (D-112), laid out like a computer's music player: two displays side by side,
+ * a narrow one for the places ([sidebar]) with the playing song ([nowPlaying]) on its own strip
+ * beneath it, and the main one ([screen]), which holds the same paper as the handheld, with the
+ * volume and the song's keys ([controls]) at its lower right. No Wheel on the desk (owner,
+ * 2026-11-30): the mouse and the keyboard do what it did. Each display is a [VirtualScreen] in the
+ * chosen theme; the body keeps the chosen finish.
  */
 @Composable
 fun DeskLayout(
@@ -64,39 +66,34 @@ fun DeskLayout(
     sidebar: @Composable BoxScope.() -> Unit,
     screen: @Composable BoxScope.() -> Unit,
     nowPlaying: @Composable BoxScope.() -> Unit,
-    wheel: @Composable (diameter: Dp) -> Unit,
     /** Along the top, where the window's title bar was: the search, the window's own keys. */
     topBar: @Composable () -> Unit = {},
-    /** The deck's right side, across from [nowPlaying]: the volume and the song's own keys. */
-    controls: @Composable BoxScope.() -> Unit = {},
+    /** At the main display's lower right, over its paper: the volume and the song's own keys. */
+    controls: @Composable () -> Unit = {},
 ) {
     BoxWithConstraints(modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l)) {
-        // A low deck, so the displays get the height (owner, 2026-11-30); the Wheel still reads as one.
-        val diameter = (maxHeight * 0.17f).coerceIn(124.dp, 168.dp)
-        val sidebarWidth = (maxWidth * 0.2f).coerceIn(200.dp, 280.dp)
+        val sidebarWidth = (maxWidth * 0.2f).coerceIn(220.dp, 300.dp)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             Box(Modifier.fillMaxWidth().height(DeskTopBarHeight), contentAlignment = Alignment.Center) { topBar() }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                VirtualScreen(Modifier.width(sidebarWidth).fillMaxHeight(), content = sidebar)
-                VirtualScreen(Modifier.weight(1f).fillMaxHeight(), content = screen)
-            }
-            Row(Modifier.fillMaxWidth().height(diameter), verticalAlignment = Alignment.CenterVertically) {
-                // The two sides share what the Wheel leaves, so it stays in the middle of the deck.
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                Column(Modifier.width(sidebarWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+                    VirtualScreen(Modifier.weight(1f).fillMaxWidth(), content = sidebar)
                     VirtualScreen(
-                        Modifier.fillMaxWidth(0.92f).height(Spacing.miniPlayer + Spacing.edge * 2 + BezelWidth * 2),
+                        Modifier.fillMaxWidth().height(Spacing.miniPlayer + Spacing.edge * 2 + BezelWidth * 2),
                         content = nowPlaying,
                     )
                 }
-                Box(Modifier.padding(horizontal = Spacing.xl)) { wheel(diameter) }
-                // No lights or power button on the desk (owner, 2026-11-30): a window is closed, not
-                // switched off, and a computer has no battery LED to mirror. The volume and the song's
-                // keys instead, as wide as the other side, so the Wheel stays centred.
-                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd, content = controls)
+                VirtualScreen(Modifier.weight(1f).fillMaxHeight()) {
+                    screen()
+                    Box(Modifier.align(Alignment.BottomEnd).padding(Spacing.edge)) { controls() }
+                }
             }
         }
     }
 }
+
+/** What the desk's [DeskLayout] controls take at the main display's foot; the paper keeps clear of it. */
+val DeskControlsHeight = 40.dp
 
 /**
  * The desk's body in the Glass finish (D-112): the playing cover, spread across the whole window and

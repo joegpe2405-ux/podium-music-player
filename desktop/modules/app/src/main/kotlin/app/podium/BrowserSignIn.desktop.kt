@@ -16,16 +16,17 @@ import java.io.File
 import java.net.URI
 
 /**
- * Signing in from the account key on the top bar (D-112): Podium opens the provider's page in
- * Firefox, the listener signs in there as they always do, and Podium notices the new session in
- * Firefox's cookie store ([FirefoxSession]) and signs in with it by itself. Nothing to copy.
- * Without Firefox, the page opens in the default browser and the paste ([DesktopSignIn]) is the way.
+ * Signing in from the account key on the top bar (D-112): Podium opens the provider's page in the
+ * listener's browser, they sign in there as they always do (or already are), and Podium notices the
+ * session in the cookie store of a Firefox-family browser (Firefox, Zen, Floorp, LibreWolf...;
+ * [FirefoxSession]) and signs in with it by itself. Nothing to copy. Chrome, Edge and the browsers
+ * built on them seal their cookies to themselves, so with those the paste ([DesktopSignIn]) is the way.
  */
 internal class BrowserSignIn(private val source: MusicSource, private val scope: CoroutineScope) {
 
     sealed interface State {
         data object Idle : State
-        /** The page is open; Podium is watching for the session. [firefox] false: another browser opened. */
+        /** The page is open; Podium is watching for the session. [firefox] false: no Firefox-family browser to read. */
         data class Waiting(val firefox: Boolean) : State
         data class Failed(val message: String) : State
     }
@@ -37,15 +38,20 @@ internal class BrowserSignIn(private val source: MusicSource, private val scope:
     fun start() {
         val flow = source.auth?.webSignIn ?: return
         watching?.cancel()
-        val firefox = firefox()
+        // The listener's own browser, whichever it is: a Firefox-family one (Firefox, Zen, Floorp...)
+        // can be read; with only Chrome or Edge, the paste is the way.
+        val readable = FirefoxSession.available()
         runCatching {
-            if (firefox != null) ProcessBuilder(firefox.absolutePath, flow.startUrl).start()
+            val exe = if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) null else firefox()
+            if (exe != null) ProcessBuilder(exe.absolutePath, flow.startUrl).start()
             else Desktop.getDesktop().browse(URI(flow.startUrl))
         }.onFailure {
+            // Already signed in there, or they'll open it themselves: the session is still picked up.
+            if (readable) return@onFailure
             _state.value = State.Failed("Couldn't open the browser. Open ${host(flow.cookieOrigin)} yourself, sign in, then try again.")
             return
         }
-        _state.value = State.Waiting(firefox = firefox != null)
+        _state.value = State.Waiting(firefox = readable)
         watching = scope.launch(Dispatchers.IO) { watch(flow) }
     }
 
@@ -80,9 +86,9 @@ internal class BrowserSignIn(private val source: MusicSource, private val scope:
         val site = host(flow.cookieOrigin)
         _state.value = State.Failed(
             when (refused) {
-                null -> "Podium didn't see a sign-in in Firefox. Sign in at $site in Firefox and try again, or paste the session from another browser."
-                SetupProblem.UNREACHABLE -> "Podium found your Firefox sign-in but couldn't reach $site. Check the internet connection and try again."
-                else -> "Podium found a sign-in in Firefox, but $site didn't take it. Open $site in Firefox, check that your account shows at the top right, then try again."
+                null -> "Podium didn't see a sign-in in your browser. Sign in at $site in Firefox (or Zen, Floorp, LibreWolf) and try again, or paste the session from another browser."
+                SetupProblem.UNREACHABLE -> "Podium found your browser's sign-in but couldn't reach $site. Check the internet connection and try again."
+                else -> "Podium found a sign-in in your browser, but $site didn't take it. Open $site there, check that your account shows at the top right, then try again."
             },
         )
     }

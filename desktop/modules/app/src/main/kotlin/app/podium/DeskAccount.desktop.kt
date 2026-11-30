@@ -132,8 +132,8 @@ internal fun DeskAccount(source: MusicSource, graph: AppGraph) {
                         signing is BrowserSignIn.State.Waiting -> {
                             val firefox = (signing as BrowserSignIn.State.Waiting).firefox
                             PodiumText(
-                                if (firefox) "Sign in in the Firefox window that opened. Podium will notice by itself and come back signed in."
-                                else "Sign in in your browser. Podium picks up the sign-in from Firefox; with another browser, paste the session instead.",
+                                if (firefox) "Sign in in the browser window that opened (if you already are, just wait a moment). Podium notices by itself and comes back signed in."
+                                else "Podium can only pick up a sign-in from Firefox or a browser built on it (Zen, Floorp, LibreWolf). With Chrome, Edge, Opera or Brave, paste the session instead.",
                                 type.footnote, colors.labelSecondary, maxLines = 4,
                             )
                             PanelButton("Cancel", primary = false) { browser.cancel() }

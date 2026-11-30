@@ -53,7 +53,7 @@ the handheld form.
 |---|---|---|
 | Player | Media3 `PlaybackService` | `VlcPlaybackController`: the same `QueueManager` and `QueueItemResolver`, libVLC (vlcj) as the engine; streams that need headers go through a local proxy |
 | Local music | MediaStore | Folders (`~/Music` to begin with; the top bar's **Add a music folder** key), tags read with jaudiotagger |
-| Sign-in | The provider's page in a locked-down WebView | The listener signs in in Firefox and Podium takes that session with one click (`FirefoxSession`); with another browser they paste the request's Cookie header. Podium never sees the password. The JVM runs with `sun.net.http.allowRestrictedHeaders=true`: the JDK's HttpURLConnection otherwise drops the `Origin` header, and YouTube Music refuses a signed-in request without it (Android's doesn't drop it) |
+| Sign-in | The provider's page in a locked-down WebView | The listener signs in in Firefox (or Zen, Floorp, LibreWolf, Waterfox) and Podium takes that session with one click (`FirefoxSession`); with another browser they paste the request's Cookie header. Podium never sees the password. The JVM runs with `sun.net.http.allowRestrictedHeaders=true`: the JDK's HttpURLConnection otherwise drops the `Origin` header, and YouTube Music refuses a signed-in request without it (Android's doesn't drop it) |
 | Secrets | AES-GCM, key in the Android Keystore | AES-GCM, key in a file in Podium's folder (readable by that Windows user) |
 | Challenge solver (D-98) | JavaScriptSandbox / WebView | GraalJS, in a context without host, file or network access |
 | PoTokens | A hidden WebView page | None yet (the resolver's other clients) |
