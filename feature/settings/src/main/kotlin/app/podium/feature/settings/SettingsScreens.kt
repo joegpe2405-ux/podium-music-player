@@ -71,7 +71,7 @@ import app.podium.core.interaction.WheelContext
 import app.podium.core.interaction.rememberFocusListState
 import app.podium.core.interaction.rememberPodiumHaptics
 
-private enum class SettingsRow { Appearance, DarkMode, PodiumSpace, FullScreen, TitleBarBattery, NowPlayingLayout, HideNowPlayingTray, Keyboard, MusicFolders, AddFolder, OnlineSources, CustomSources, Autoplay, Recommendations, AvoidRepeats, Crossfade, Equalizer, SleepTimer, OnlineLyrics, LyricsCredit, Haptics, Clicks, StartupSound, SoftwareUpdate }
+private enum class SettingsRow { Appearance, DarkMode, LocalMusic, PodiumSpace, FullScreen, TitleBarBattery, NowPlayingLayout, HideNowPlayingTray, Keyboard, MusicFolders, AddFolder, OnlineSources, CustomSources, Autoplay, Recommendations, AvoidRepeats, Crossfade, Equalizer, SleepTimer, OnlineLyrics, LyricsCredit, Haptics, Clicks, StartupSound, SoftwareUpdate }
 
 /** Settings ▸ Software update (D-99): the version, a check now, and whether Podium checks by itself. */
 interface SoftwareUpdateSettings {
@@ -153,7 +153,7 @@ fun SettingsScreen(
     val deskSettings = LocalDeskSettings.current
     val rows = SettingsRow.entries.filter {
         (it != SettingsRow.Keyboard || !desk) &&
-            ((it != SettingsRow.DarkMode && it != SettingsRow.AddFolder) || deskSettings != null) &&
+            (it !in setOf(SettingsRow.DarkMode, SettingsRow.LocalMusic, SettingsRow.AddFolder) || deskSettings != null) &&
             // A computer has no battery, no body to dress and nothing to buzz (D-112).
             (!desk || it !in setOf(SettingsRow.PodiumSpace, SettingsRow.TitleBarBattery, SettingsRow.Haptics)) &&
             (it != SettingsRow.OnlineSources || service != null) &&
@@ -171,6 +171,10 @@ fun SettingsScreen(
                 it.toggleDark()
             }
             SettingsRow.AddFolder -> deskSettings?.addFolder?.invoke()
+            SettingsRow.LocalMusic -> deskSettings?.let {
+                haptics.toggle(on = !it.localMusic)
+                it.toggleLocalMusic()
+            }
             SettingsRow.PodiumSpace -> onPodiumSpace()
             SettingsRow.FullScreen -> {
                 haptics.toggle(on = !immersive)
@@ -279,6 +283,7 @@ fun SettingsScreen(
         when (row) {
             SettingsRow.Appearance -> MenuRow("Appearance", focused, value = appearance.display.label)
             SettingsRow.DarkMode -> MenuRow("Dark mode", focused, value = if (deskSettings?.dark == true) "On" else "Off", showChevron = false)
+            SettingsRow.LocalMusic -> MenuRow("Computer music in sidebar", focused, value = if (deskSettings?.localMusic == true) "Shown" else "Hidden", showChevron = false)
             SettingsRow.AddFolder -> MenuRow("Add a music folder", focused, showChevron = false)
             SettingsRow.PodiumSpace -> MenuRow("Podium body", focused, value = "Stickers, help, turn off")
             // Typing: the Wheel becomes Podium's keyboard, or the phone's keyboard appears (D-45).
@@ -643,6 +648,13 @@ internal fun equalizerSummary(effects: AudioEffects): String {
  * What only the computer's Podium offers in Settings (D-112): light or dark, and adding a folder of
  * music from the computer. Null elsewhere, which leaves those rows out.
  */
-class DeskSettings(val dark: Boolean, val toggleDark: () -> Unit, val addFolder: () -> Unit)
+class DeskSettings(
+    val dark: Boolean,
+    val toggleDark: () -> Unit,
+    val addFolder: () -> Unit,
+    /** The computer's own music (Music: Cover Flow, Albums...) in the side display; off unless asked for. */
+    val localMusic: Boolean = false,
+    val toggleLocalMusic: () -> Unit = {},
+)
 
 val LocalDeskSettings = androidx.compose.runtime.compositionLocalOf<DeskSettings?> { null }

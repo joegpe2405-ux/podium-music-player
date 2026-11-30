@@ -121,9 +121,11 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     val haptics = rememberPodiumHaptics()
     val onlineStatus by graph.online.status.collectAsStateWithLifecycle()
     val snapshot by graph.playbackController.snapshot.collectAsStateWithLifecycle()
+    // The computer's own music (Cover Flow, Albums...) only when Settings asks for it (owner, 2026-11-30).
+    val showLocal = app.podium.feature.settings.LocalDeskSettings.current?.localMusic ?: true
     val places = buildList {
         add(HomePlace)
-        addAll(LibraryPlaces)
+        if (showLocal) addAll(LibraryPlaces)
         if (onlineStatus != null) addAll(OnlinePlaces)
         add(SettingsPlace)
     }
@@ -166,8 +168,10 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.m)) {
         Place(HomePlace.label, !onNowPlaying && current == HomePlace) { navigator.jumpTo(HomePlace.path) }
         if (snapshot.isActive) Place("Now Playing", onNowPlaying) { navigator.showNowPlaying() }
-        SectionHeader("Music")
-        LibraryPlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
+        if (showLocal) {
+            SectionHeader("Music")
+            LibraryPlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
+        }
         if (onlineStatus != null) {
             SectionHeader("Online")
             OnlinePlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }

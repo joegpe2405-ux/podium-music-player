@@ -71,6 +71,8 @@ private fun runPodium() = application {
     // Light or dark (D-112): dark to begin with, like the Podium on the phone; kept between runs.
     val prefs = remember { java.util.prefs.Preferences.userRoot().node("app/podium/desktop") }
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
+    // The computer's own music in the side display (D-112): hidden until Settings shows it.
+    var localMusic by remember { mutableStateOf(prefs.getBoolean("localMusic", false)) }
     val state = rememberWindowState(size = DpSize(1280.dp, 720.dp), position = WindowPosition.PlatformDefault)
     Window(
         onCloseRequest = turnOff,
@@ -96,6 +98,11 @@ private fun runPodium() = application {
                     prefs.putBoolean("dark", dark)
                 },
                 addFolder = { chooseFolder { graph.localSource.addRoot(it) } },
+                localMusic = localMusic,
+                toggleLocalMusic = {
+                    localMusic = !localMusic
+                    prefs.putBoolean("localMusic", localMusic)
+                },
             )
             androidx.compose.runtime.CompositionLocalProvider(app.podium.feature.settings.LocalDeskSettings provides deskSettings) {
             PodiumApp(
