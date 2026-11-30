@@ -12,10 +12,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import app.podium.core.designsystem.theme.Atmosphere
+import app.podium.core.designsystem.theme.AtmosphereBackground
+import app.podium.core.designsystem.theme.PodiumTheme
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.podium.core.designsystem.theme.Spacing
@@ -81,3 +93,37 @@ fun DeskLayout(
         }
     }
 }
+
+/**
+ * The desk's body in the Glass finish (D-112): the playing cover, spread across the whole window and
+ * blurred until only its light is left, the way a phone's lock screen wears the album. Over the
+ * album's atmosphere, so with no cover (or between covers) it is still the album's colour, never flat.
+ * A light veil keeps the displays and the Wheel the brightest things on it.
+ */
+@Composable
+fun DeskBackdrop(art: ImageBitmap?, atmosphere: Atmosphere, modifier: Modifier = Modifier) {
+    val colors = PodiumTheme.colors
+    Box(modifier) {
+        AtmosphereBackground(atmosphere, Modifier.matchParentSize())
+        Crossfade(art, Modifier.matchParentSize(), animationSpec = tween(900), label = "deskBackdrop") { cover ->
+            if (cover != null) {
+                Image(
+                    bitmap = cover,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        // A little larger than the window, so the blur's soft edge falls outside it.
+                        .graphicsLayer {
+                            scaleX = 1.25f
+                            scaleY = 1.25f
+                        }
+                        .blur(DeskBlur, BlurredEdgeTreatment.Rectangle),
+                )
+            }
+        }
+        Box(Modifier.matchParentSize().background(colors.canvas.copy(alpha = if (colors.isDark) 0.38f else 0.30f)))
+    }
+}
+
+private val DeskBlur = 90.dp

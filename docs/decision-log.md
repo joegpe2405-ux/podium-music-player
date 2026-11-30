@@ -2170,6 +2170,10 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   - **The deck** along the bottom: the playing song on its own strip (the mini player, which then
     leaves the main display), the Wheel in the middle, the lights and the power button at the right.
     Every display is a `VirtualScreen` in the chosen theme; the body and the Wheel keep the finish.
+  - **Glass on the desk is frosted, iPhone-like** (owner, 2026-11-30: the flat body looked plain).
+    The body wears the playing cover, spread and blurred (`DeskBackdrop`), over the album's
+    atmosphere; the displays become translucent panes with a light rim instead of the black bezel.
+    A background the listener chose keeps the usual panel; Carbon and Bone don't change.
   - This is the one exception to "the whole UI lives inside one screen above the Wheel" (D-26), and
     only on the desk. The Wheel and the keys still drive the main display; the side display never
     takes the keyboard's focus (nor do the mini player's and the title bar's keys), so Enter and Space

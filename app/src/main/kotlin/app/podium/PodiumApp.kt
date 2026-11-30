@@ -107,6 +107,7 @@ import app.podium.core.designsystem.shell.BootScreen
 import app.podium.core.designsystem.shell.BootReveal
 import app.podium.core.designsystem.shell.DeviceBody
 import app.podium.core.designsystem.shell.DeviceLayout
+import app.podium.core.designsystem.shell.DeskBackdrop
 import app.podium.core.designsystem.shell.DeskLayout
 import app.podium.core.designsystem.shell.DeviceForm
 import app.podium.core.designsystem.shell.LocalDeviceForm
@@ -665,7 +666,14 @@ fun PodiumApp(
             GlassHost(
                 modifier = Modifier.fillMaxSize(),
                 // The Glass body keeps its own neutral light: the album colours only the display (D-101).
-                content = { Body(palette, remember(colors.isDark) { Atmosphere.neutral(colors) }, art = null) },
+                content = {
+                    if (form == DeviceForm.DESK && palette.isGlass) {
+                        // The wide Podium wears the playing cover, blurred, as its Glass body (D-112).
+                        DeskBackdrop(nowPlayingArt, atmosphere, Modifier.fillMaxSize())
+                    } else {
+                        Body(palette, remember(colors.isDark) { Atmosphere.neutral(colors) }, art = null)
+                    }
+                },
                 functional = {
                     val screenContent: @Composable BoxScope.() -> Unit = {
                         // Booting and on are one screen (D-102): the menu is there behind the boot, which
@@ -874,7 +882,12 @@ private fun ScreenOs(
                 } else if (!colors.isIndustrial && LocalDisplaySurface.current == null) {
                     // Glass: the album tints the display on Now Playing; elsewhere its neutral light.
                     val neutral = remember(colors.isDark) { Atmosphere.neutral(colors) }
-                    AtmosphereBackground(if (top == Dest.NowPlaying) atmosphere else neutral, Modifier.fillMaxSize())
+                    // On the desk the pane is frosted over the blurred cover (D-112): the tint only washes it.
+                    val desk = LocalDeviceForm.current == DeviceForm.DESK
+                    AtmosphereBackground(
+                        if (top == Dest.NowPlaying) atmosphere else neutral,
+                        Modifier.fillMaxSize().then(if (desk) Modifier.graphicsLayer { alpha = if (top == Dest.NowPlaying) 0.55f else 0f } else Modifier),
+                    )
                 }
                 CompositionLocalProvider(LocalScreenInsets provides insets, LocalPaperLenses provides lenses) {
                     NavDisplay(

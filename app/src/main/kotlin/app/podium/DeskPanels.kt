@@ -155,7 +155,8 @@ internal fun BoxScope.DeskNowPlaying(graph: AppGraph, snapshot: PlaybackSnapshot
     val surface = LocalDisplaySurface.current
     GlassHost(
         modifier = Modifier.matchParentSize(),
-        content = { if (glass && surface == null) AtmosphereBackground(atmosphere, Modifier.fillMaxSize()) },
+        // The strip is frosted over the blurred cover (D-112); nothing more to lay under the mini player.
+        content = {},
         functional = {
             val item = snapshot.item
             if (item != null && snapshot.isActive) {
