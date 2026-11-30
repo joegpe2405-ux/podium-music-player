@@ -171,6 +171,11 @@ fun NowPlayingScreen(
     autoHideTray: Boolean = false,
     /** Settings ▸ Now Playing (D-109): the original's own screen, with no playback keys on the display. */
     nostalgic: Boolean = false,
+    /**
+     * Beside the song on a wide display (D-112, the desk): the lyrics, for instance. With it, a display
+     * wider than tall keeps the portrait composition in a column at the left and gives it the rest.
+     */
+    sidePane: (@Composable () -> Unit)? = null,
 ) {
     val snapshot by controller.snapshot.collectAsStateWithLifecycle()
     val queue by controller.queue.collectAsStateWithLifecycle()
@@ -503,6 +508,7 @@ fun NowPlayingScreen(
                 when {
                     // The nostalgic screen (D-109) has no transport, so it fits a short display too.
                     nostalgic -> NostalgicPortrait(parts)
+                    sidePane != null && maxWidth > maxHeight -> WideLayout(parts, maxWidth, maxHeight, sidePane)
                     maxHeight - StackedControlsHeight < maxWidth * 0.45f -> CompactLayout(parts)
                     else -> PortraitLayout(parts)
                 }
@@ -546,6 +552,21 @@ internal class NowPlayingParts(
 /** Tall screens: the same stacked composition in every theme (D-103). */
 @Composable
 private fun PortraitLayout(p: NowPlayingParts) = StackedPortrait(p)
+
+/**
+ * Wide displays (D-112): the same stacked composition, in a column as wide as a phone's is for this
+ * height, and [side] (the lyrics) in what's left. A theme still changes only the material (D-103).
+ */
+@Composable
+private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composable () -> Unit) {
+    val column = minOf(height * 0.68f, width * 0.45f)
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.width(column).fillMaxHeight()) {
+            CompositionLocalProvider(LocalWindowWidth provides column) { StackedPortrait(p) }
+        }
+        Box(Modifier.weight(1f).fillMaxHeight()) { side() }
+    }
+}
 
 /** Short screens: the cover sits beside the title, like the original's Now Playing. */
 @Composable

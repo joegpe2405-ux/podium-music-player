@@ -1,6 +1,12 @@
 package app.podium
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -291,3 +297,94 @@ internal fun DeskTopBar(
 }
 
 private val OnlineSearchPath = listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(OnlinePlace.Search))
+
+/**
+ * The deck's right side (D-112): the volume, the heart and the song's album, the keys a computer's
+ * player keeps beside the transport. The Wheel still does all of it; these are for the mouse.
+ */
+@Composable
+internal fun DeskControls(graph: AppGraph, snapshot: PlaybackSnapshot, navigator: Navigator) {
+    val colors = PodiumTheme.colors
+    val item = snapshot.item
+    val haptics = rememberPodiumHaptics()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val volume by graph.volume.state.collectAsStateWithLifecycle()
+    val favorites by graph.favorites.favorites.collectAsStateWithLifecycle()
+    val liked = item != null && item.trackId in favorites
+    Row(
+        Modifier.padding(end = Spacing.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+    ) {
+        Row(
+            Modifier.height(36.dp).deskPane(ContinuousShape.Capsule).padding(horizontal = Spacing.m),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Symbol(if (volume.fraction <= 0f) PodiumSymbol.VolumeDown else PodiumSymbol.VolumeUp, colors.labelPrimary, size = 18.dp)
+            androidx.compose.foundation.layout.Spacer(Modifier.width(Spacing.s))
+            VolumeSlider(volume.fraction, enabled = !volume.isFixed) { fraction ->
+                // One step at a time, as the Wheel turns it: a step's size is the player's to decide.
+                val target = (fraction * volume.max).roundToInt().coerceIn(0, volume.max)
+                val controller = graph.volume
+                val up = target > controller.state.value.level
+                repeat(volume.max.coerceAtMost(200)) {
+                    val level = controller.state.value.level
+                    if (if (up) level >= target else level <= target) return@VolumeSlider
+                    controller.step(if (up) 1 else -1)
+                    if (controller.state.value.level == level) return@VolumeSlider
+                }
+            }
+        }
+        if (item != null) {
+            DeskIconButton(
+                PodiumSymbol.Favorite,
+                if (liked) "Remove from favorites" else "Add to favorites",
+                onClick = {
+                    haptics.favorite(on = !liked)
+                    graph.favorites.toggle(item.trackId)
+                },
+                filled = liked,
+            )
+            DeskIconButton(PodiumSymbol.Album, "Go to album", onClick = {
+                scope.launch {
+                    val track = graph.songPages.of(item.trackId) ?: return@launch
+                    val album = track.album
+                    val id = album?.id ?: return@launch
+                    // The album in the song's own environment (D-34).
+                    when (graph.registry.get(id.sourceId)?.descriptor?.environment) {
+                        app.podium.sources.api.MusicEnvironment.LOCAL -> navigator.push(Dest.Album(id))
+                        app.podium.sources.api.MusicEnvironment.ONLINE -> navigator.push(
+                            Dest.Online(OnlinePlace.Collection(app.podium.core.model.PlaylistId(id.value), album.title, isAlbum = true)),
+                        )
+                        null -> Unit
+                    }
+                }
+            })
+        }
+    }
+}
+
+/** A short volume bar: click or drag anywhere on it. */
+@Composable
+private fun VolumeSlider(fraction: Float, enabled: Boolean, onChange: (Float) -> Unit) {
+    val colors = PodiumTheme.colors
+    var width by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(1) }
+    val set = androidx.compose.runtime.rememberUpdatedState(onChange)
+    Box(
+        Modifier
+            .width(110.dp)
+            .height(24.dp)
+            .onSizeChanged { width = it.width.coerceAtLeast(1) }
+            .then(
+                if (!enabled) Modifier else Modifier.pointerInput(Unit) {
+                    detectTapGestures { set.value((it.x / width).coerceIn(0f, 1f)) }
+                }.pointerInput(Unit) {
+                    detectHorizontalDragGestures { change, _ -> set.value((change.position.x / width).coerceIn(0f, 1f)) }
+                },
+            ),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.fillMaxWidth().height(4.dp).background(colors.labelPrimary.copy(alpha = 0.18f), ContinuousShape.Capsule))
+        Box(Modifier.fillMaxWidth(fraction.coerceIn(0f, 1f)).height(4.dp).background(colors.labelPrimary, ContinuousShape.Capsule))
+    }
+}

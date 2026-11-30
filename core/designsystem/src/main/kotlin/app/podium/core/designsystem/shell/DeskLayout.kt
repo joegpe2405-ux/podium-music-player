@@ -67,9 +67,12 @@ fun DeskLayout(
     wheel: @Composable (diameter: Dp) -> Unit,
     /** Along the top, where the window's title bar was: the search, the window's own keys. */
     topBar: @Composable () -> Unit = {},
+    /** The deck's right side, across from [nowPlaying]: the volume and the song's own keys. */
+    controls: @Composable BoxScope.() -> Unit = {},
 ) {
     BoxWithConstraints(modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l)) {
-        val diameter = (maxHeight * 0.25f).coerceIn(148.dp, 210.dp)
+        // A low deck, so the displays get the height (owner, 2026-11-30); the Wheel still reads as one.
+        val diameter = (maxHeight * 0.17f).coerceIn(124.dp, 168.dp)
         val sidebarWidth = (maxWidth * 0.2f).coerceIn(200.dp, 280.dp)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             Box(Modifier.fillMaxWidth().height(DeskTopBarHeight), contentAlignment = Alignment.Center) { topBar() }
@@ -87,8 +90,9 @@ fun DeskLayout(
                 }
                 Box(Modifier.padding(horizontal = Spacing.xl)) { wheel(diameter) }
                 // No lights or power button on the desk (owner, 2026-11-30): a window is closed, not
-                // switched off, and a computer has no battery LED to mirror. Empty, so the Wheel stays centred.
-                Box(Modifier.weight(1f).fillMaxHeight())
+                // switched off, and a computer has no battery LED to mirror. The volume and the song's
+                // keys instead, as wide as the other side, so the Wheel stays centred.
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterEnd, content = controls)
             }
         }
     }
@@ -154,6 +158,8 @@ fun DeskIconButton(
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Lit, for a key that is on (a song in favorites). */
+    filled: Boolean = false,
 ) {
     val colors = PodiumTheme.colors
     Box(
@@ -168,6 +174,6 @@ fun DeskIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        app.podium.core.designsystem.symbol.Symbol(symbol, colors.labelPrimary, size = 20.dp, weight = 500)
+        app.podium.core.designsystem.symbol.Symbol(symbol, colors.labelPrimary, size = 20.dp, weight = 500, filled = filled)
     }
 }

@@ -110,7 +110,17 @@ interface LyricsGateway {
  *   Continuous line keeps its own instrumental line art.
  */
 @Composable
-fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: AudioPulse = AudioPulse.None) {
+fun LyricsScreen(
+    controller: PlaybackController,
+    gateway: LyricsGateway,
+    pulse: AudioPulse = AudioPulse.None,
+    /**
+     * Beside Now Playing on the desk (D-112) rather than a screen of its own: no paper of its own (the
+     * words sit on the display, in its ink), and the mouse answers what Center would, since the Wheel
+     * stays Now Playing's.
+     */
+    pane: Boolean = false,
+) {
     val snapshot by controller.snapshot.collectAsStateWithLifecycle()
     val item = snapshot.item
     val haptics = rememberPodiumHaptics()
@@ -266,9 +276,10 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
     val inverted = lyricInverted(LocalLyricsBackground.current, continuous, lines.isNotEmpty(), index)
     val reduced = PodiumTheme.motion.reduced
     val spec = if (reduced || continuous) snap<Color>() else tween<Color>(INVERT_MS)
-    val paper by animateColorAsState(if (continuous) LineInk.Paper else if (inverted) CarbonColors.canvas else PaperColors.canvas, spec, label = "lyricPaper")
-    val ink by animateColorAsState(if (continuous) LineInk.Ivory else if (inverted) CarbonColors.labelPrimary else PaperColors.labelPrimary, spec, label = "lyricInk")
-    val quiet = if (continuous) LineInk.Quiet else if (inverted) CarbonColors.labelSecondary else PaperColors.labelSecondary
+    val display = PodiumTheme.colors
+    val paper by animateColorAsState(if (pane) Color.Transparent else if (continuous) LineInk.Paper else if (inverted) CarbonColors.canvas else PaperColors.canvas, spec, label = "lyricPaper")
+    val ink by animateColorAsState(if (pane) display.labelPrimary else if (continuous) LineInk.Ivory else if (inverted) CarbonColors.labelPrimary else PaperColors.labelPrimary, spec, label = "lyricInk")
+    val quiet = if (pane) display.labelSecondary else if (continuous) LineInk.Quiet else if (inverted) CarbonColors.labelSecondary else PaperColors.labelSecondary
     // What the line draws: the same lyrics, timed by the same rules (LYRICS_ARCHITECTURE.md §12.3).
     val script = remember(lyrics, item?.durationMs, continuous) {
         if (!continuous) {
@@ -289,7 +300,18 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
             Modifier
                 .fillMaxSize()
                 .background(paper)
-                .pointerInput(Unit) { detectTapGestures(onTap = { details = !details }) },
+                .pointerInput(pane, result) {
+                    detectTapGestures(onTap = {
+                        when {
+                            pane && result == LyricsResult.NeedsConsent -> {
+                                gateway.allow()
+                                reload++
+                            }
+                            pane && (result is LyricsResult.Failed || result is LyricsResult.Offline) -> reload++
+                            else -> details = !details
+                        }
+                    })
+                },
         ) {
             when {
                 item == null -> Message("Nothing playing", "Choose a song, then open its lyrics.", ink, quiet)
@@ -297,21 +319,21 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
                 result == null -> Finding(ink, quiet)
                 result == LyricsResult.NeedsConsent -> Message(
                     "Find lyrics online?",
-                    "Podium sends the song title, artist, album and length to ${gateway.attribution.name}. Press Center to allow. Menu goes back.",
+                    "Podium sends the song title, artist, album and length to ${gateway.attribution.name}. ${if (pane) "Click here to allow." else "Press Center to allow. Menu goes back."}",
                     ink,
                     quiet,
                 )
                 // Classic: no words to show, so the orb shows the music (D-83).
                 result == LyricsResult.NotFound && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "No lyrics found", page = {})
                 result == LyricsResult.NotFound -> Message("No lyrics found", "Lyrics for this song aren't available.", ink, quiet)
-                result == LyricsResult.Offline -> Message("Lyrics unavailable offline", "Connect, then press Center to try again.", ink, quiet)
+                result == LyricsResult.Offline -> Message("Lyrics unavailable offline", if (pane) "Connect, then click here to try again." else "Connect, then press Center to try again.", ink, quiet)
                 result is LyricsResult.RateLimited -> Message(
                     "The lyrics service is busy",
                     "It asked Podium to wait. Podium asks again by itself ${waitText((result as LyricsResult.RateLimited).retryInMs)}.",
                     ink,
                     quiet,
                 )
-                result == LyricsResult.Failed -> Message("Couldn't load lyrics", "Press Center to try again.", ink, quiet)
+                result == LyricsResult.Failed -> Message("Couldn't load lyrics", if (pane) "Click here to try again." else "Press Center to try again.", ink, quiet)
                 script != null && item != null -> {
                     // A song without words is drawn too: one instrumental composition across it.
                     val words = lyrics != Lyrics.Instrumental

@@ -752,6 +752,7 @@ fun PodiumApp(
                             nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskNowPlaying(graph, snapshot, navigator, atmosphere) } },
                             wheel = wheelContent,
                             topBar = { DeskTopBar(graph, navigator, searchRequests, deskActions, deskAccount) },
+                            controls = { DeskControls(graph, snapshot, navigator) },
                         )
                     } else {
                         DeviceLayout(
@@ -1208,6 +1209,15 @@ private fun ScreenContent(
             // Settings ▸ Now Playing's tray (D-108) and Settings ▸ Now Playing (D-109).
             autoHideTray = graph.deviceSettings.hideNowPlayingTray.collectAsStateWithLifecycle().value,
             nostalgic = graph.deviceSettings.nostalgicNowPlaying.collectAsStateWithLifecycle().value,
+            // On the desk the lyrics sit beside the song (D-112). The Wheel stays Now Playing's: the
+            // lyrics' own Wheel target goes to a router nothing reads.
+            sidePane = if (LocalDeviceForm.current == DeviceForm.DESK) {
+                {
+                    CompositionLocalProvider(LocalInputRouter provides remember { InputRouter() }) {
+                        LyricsScreen(controller, graph.lyricsGateway, graph.audioPulse, pane = true)
+                    }
+                }
+            } else null,
             // Each page in the song's own environment (D-34): the library's, or online's.
             onOpenAlbum = { track ->
                 val album = track.album
