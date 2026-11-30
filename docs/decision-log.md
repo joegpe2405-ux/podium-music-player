@@ -2199,3 +2199,4 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
 - **Verified:** on a 1280×720 virtual display, Glass and Carbon: Home, Cover Flow, Albums, Favorites,
   Settings ▸ Appearance ▸ Theme and Now Playing, reached from the side display and the keys.
 
+**Later (2026-11-30):** on the desk the computer's keyboard types into every field; the on-screen Podium keyboard and its Settings row are gone there (owner). Sign-in was refused on Windows because the JDK silently drops the `Origin` header; the app now allows it at startup and in the build's jvmArgs.

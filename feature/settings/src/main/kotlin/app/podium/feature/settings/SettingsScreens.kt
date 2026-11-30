@@ -148,8 +148,11 @@ fun SettingsScreen(
         }
     }
     // Only a build with an online service has anything to choose there.
+    // On the desk the computer's own keyboard types; there's no keyboard to choose (D-112).
+    val desk = app.podium.core.designsystem.shell.LocalDeviceForm.current == app.podium.core.designsystem.shell.DeviceForm.DESK
     val rows = SettingsRow.entries.filter {
-        (it != SettingsRow.OnlineSources || service != null) &&
+        (it != SettingsRow.Keyboard || !desk) &&
+            (it != SettingsRow.OnlineSources || service != null) &&
             (it != SettingsRow.CustomSources || (service != null && customSources != null)) &&
             (it != SettingsRow.SleepTimer || sleepTimer != null) &&
             (it != SettingsRow.SoftwareUpdate || softwareUpdate != null)

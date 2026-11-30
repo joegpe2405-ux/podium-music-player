@@ -49,8 +49,15 @@ import kotlin.system.exitProcess
  * Podium on Windows: the same device (D-26) in a window. The mouse works the Wheel as a finger
  * does; the mouse wheel turns it; the keyboard has its buttons (see [KeyWheel]).
  */
+fun main() {
+    // Before any connection opens: the JDK otherwise drops the "Origin" header, and YouTube Music
+    // refuses every signed-in request without it (the build's jvmArgs say the same).
+    System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
+    runPodium()
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
-fun main() = application {
+private fun runPodium() = application {
     val graph = remember { AppGraph() }
     val router = remember { InputRouter() }
     val keys = remember { KeyWheel(router) }

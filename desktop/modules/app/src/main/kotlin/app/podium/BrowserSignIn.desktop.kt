@@ -1,6 +1,7 @@
 package app.podium
 
 import app.podium.sources.api.MusicSource
+import app.podium.sources.api.SetupProblem
 import app.podium.sources.api.SignInResult
 import app.podium.sources.api.WebSignIn
 import kotlinx.coroutines.CoroutineScope
@@ -58,23 +59,31 @@ internal class BrowserSignIn(private val source: MusicSource, private val scope:
         // A session Firefox already had may be an old one the service no longer takes; only a
         // session that changes after that is tried again.
         var tried: String? = null
+        var refused: SetupProblem? = null
         val until = System.currentTimeMillis() + WATCH_MS
         while (System.currentTimeMillis() < until) {
             val found = FirefoxSession.read(domain, flow.doneWhenCookies)
             if (found is FirefoxSession.Result.Found && found.cookieHeader != tried) {
                 tried = found.cookieHeader
-                when (runCatching { source.auth?.signIn(mapOf(WebSignIn.SESSION_KEY to found.cookieHeader)) }.getOrNull()) {
+                when (val result = runCatching { source.auth?.signIn(mapOf(WebSignIn.SESSION_KEY to found.cookieHeader)) }.getOrNull()) {
                     SignInResult.SignedIn -> {
                         _state.value = State.Idle
                         return
                     }
-                    else -> Unit // keep watching: the sign-in may still be finishing
+                    // Keep watching: the sign-in may still be finishing, or this was an old session.
+                    is SignInResult.Refused -> refused = result.problem
+                    else -> Unit
                 }
             }
             delay(POLL_MS)
         }
+        val site = host(flow.cookieOrigin)
         _state.value = State.Failed(
-            "Podium didn't see a sign-in in Firefox. Sign in at ${host(flow.cookieOrigin)} in Firefox and try again, or paste the session from another browser.",
+            when (refused) {
+                null -> "Podium didn't see a sign-in in Firefox. Sign in at $site in Firefox and try again, or paste the session from another browser."
+                SetupProblem.UNREACHABLE -> "Podium found your Firefox sign-in but couldn't reach $site. Check the internet connection and try again."
+                else -> "Podium found a sign-in in Firefox, but $site didn't take it. Open $site in Firefox, check that your account shows at the top right, then try again."
+            },
         )
     }
 

@@ -578,7 +578,8 @@ fun PodiumApp(
             LocalFeedback provides feedback,
             LocalHapticEngine provides hapticEngine,
             LocalKeyboardHost provides keyboard,
-            LocalKeyboardStyle provides if (podiumKeyboard) KeyboardStyle.PODIUM else KeyboardStyle.PHONE,
+            // The desk has a real keyboard: its fields type with it, never the on-screen one (D-112).
+            LocalKeyboardStyle provides if (podiumKeyboard && form != DeviceForm.DESK) KeyboardStyle.PODIUM else KeyboardStyle.PHONE,
             LocalPodiumSpace provides space,
             LocalDeviceForm provides form,
             app.podium.feature.online.LocalSearchRequests provides if (form == DeviceForm.DESK) searchRequests else null,

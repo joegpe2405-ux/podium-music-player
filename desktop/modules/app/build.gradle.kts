@@ -61,7 +61,9 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "app.podium.desktop.MainKt"
-        jvmArgs += listOf("-Xmx768m", "-Dfile.encoding=UTF-8")
+        // The JDK's HttpURLConnection drops an "Origin" header unless told not to, and YouTube Music only
+        // takes a signed-in request that names its origin: without this every sign-in is refused.
+        jvmArgs += listOf("-Xmx768m", "-Dfile.encoding=UTF-8", "-Dsun.net.http.allowRestrictedHeaders=true")
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             // resources/windows/vlc: libVLC, put there by CI (see .github/workflows/desktop-windows.yml).
@@ -69,7 +71,7 @@ compose.desktop {
             // GraalJS and SQLite need modules jlink can't see from the bytecode; take the whole JDK.
             includeAllModules = true
             packageName = "Podium"
-            packageVersion = "0.1.5"
+            packageVersion = "0.1.6"
             description = "Podium: el reproductor de la rueda, para Windows"
             vendor = "Podium"
             licenseFile.set(rootDir.resolve("../LICENSE"))
