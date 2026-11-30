@@ -16,6 +16,8 @@ permissions:
 
 env:
   VLC_VERSION: "3.0.21"
+  # librespot (MIT): Podium's Spotify player (D-113).
+  LIBRESPOT_VERSION: "0.8.0"
 
 jobs:
   # The desktop build moved Android-only parts of shared files into *.android.kt: the Android app
@@ -60,6 +62,24 @@ jobs:
           Copy-Item "$src\plugins" $dst -Recurse
           # Sin vídeo ni interfaces: Podium solo reproduce audio.
           Remove-Item -Recurse -Force "$dst\plugins\gui", "$dst\plugins\video_output", "$dst\plugins\visualization", "$dst\plugins\video_filter", "$dst\plugins\video_chroma", "$dst\plugins\video_splitter", "$dst\plugins\spu" -ErrorAction SilentlyContinue
+
+      # librespot, built from crates.io: without a sound-card backend or zeroconf (Podium reads its
+      # PCM and asks Spotify to play on it by name), with Windows' own TLS.
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/librespot
+          key: librespot-${{ env.LIBRESPOT_VERSION }}-windows
+      - name: Bundle librespot
+        shell: pwsh
+        run: |
+          $root = "$env:RUNNER_TEMP\librespot"
+          if (-not (Test-Path "$root\bin\librespot.exe")) {
+            cargo install librespot --version $env:LIBRESPOT_VERSION --locked --no-default-features --features native-tls --root $root
+          }
+          $dst = "desktop\modules\app\resources\windows\librespot"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          Copy-Item "$root\bin\librespot.exe" $dst
+          Invoke-WebRequest "https://raw.githubusercontent.com/librespot-org/librespot/v$env:LIBRESPOT_VERSION/LICENSE" -OutFile "$dst\LICENSE.txt"
 
       - name: Build the installer
         working-directory: desktop

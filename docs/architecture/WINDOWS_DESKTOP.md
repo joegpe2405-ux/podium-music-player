@@ -64,6 +64,9 @@ the handheld form.
 | Layout | The handheld: one screen above the Wheel | The desk: side display, main display, deck with the Wheel (D-112) |
 | Input | Touch on the Wheel | The mouse on the Wheel; ↑/↓ and the mouse wheel turn it; Enter is the centre (hold for more), Space plays or pauses, ←/→ previous and next, Esc and Backspace are MENU |
 
+**Spotify (D-113):** a second online service, chosen on the top bar beside YouTube Music; the
+installer bundles librespot to play it. See [SPOTIFY.md](SPOTIFY.md).
+
 **Not on Windows yet:** crossfade, the equaliser and effects, autoplay after the queue, the audio
 meter (the orb and lyrics don't move with the music), the battery LED, tilt for the glitter, media
 keys outside the window and Windows' media overlay, PoTokens.

@@ -91,10 +91,42 @@ class AppGraph(val context: Context = Context.Desktop) {
         scriptCache = app.podium.sources.youtubemusic.DirectoryPlayerScriptCache(java.io.File(context.cacheDir, "player-scripts")),
     )
 
+    /**
+     * Spotify (D-113), the way spotifast does it: the listener's own Spotify app for the Web API, and
+     * librespot (bundled by the installer) as the player. Plays with Spotify Premium only.
+     */
+    val spotify = app.podium.sources.spotify.SpotifySource(
+        credentials,
+        streams = app.podium.sources.spotify.LibrespotStreams(
+            executable = bundledLibrespot(),
+            home = java.io.File(context.filesDir, "librespot"),
+            deviceName = "Podium",
+        ),
+        openBrowser = ::openInBrowser,
+    )
+
     init {
         registry.register(localSource)
         registry.register(youtubeMusic)
+        registry.register(spotify)
         sourceSettings.apply()
+    }
+
+    /** Asks the top bar's account panel to open (a source that signs in with its own form, D-113). */
+    val openAccount = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The online services, in the order the top bar's switcher shows them (registration order). */
+    val onlineServices: List<app.podium.sources.api.MusicSource> get() = listOf(youtubeMusic, spotify)
+
+    /**
+     * Make [id] the online service everything shows (D-113): the top bar's switcher. It goes first
+     * among the online services; local music keeps its place.
+     */
+    fun switchOnlineService(id: SourceId) {
+        val peers = onlineServices.map { it.descriptor.id }
+        if (id !in peers) return
+        sourceSettings.setEnabled(id, true)
+        sourceSettings.move(id, 0, peers)
     }
 
     val environments = Environments(registry)
@@ -217,6 +249,20 @@ class AppGraph(val context: Context = Context.Desktop) {
 }
 
 enum class Power { OFF, BOOTING, ON }
+
+/** librespot as the installer brings it (`resources/librespot/librespot.exe`), or one on the PATH. */
+private fun bundledLibrespot(): java.io.File? {
+    val name = if (System.getProperty("os.name").orEmpty().startsWith("Windows")) "librespot.exe" else "librespot"
+    System.getProperty("compose.application.resources.dir")?.let { dir ->
+        java.io.File(dir, "librespot/$name").takeIf { it.isFile }?.let { return it }
+    }
+    return System.getenv("PATH").orEmpty().split(java.io.File.pathSeparator)
+        .map { java.io.File(it, name) }.firstOrNull { it.isFile }
+}
+
+private fun openInBrowser(url: String) {
+    runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI.create(url)) }
+}
 
 private val LYRICS_USER_AGENT = "Podium/${BuildConfig.VERSION_NAME} (Windows music player)"
 

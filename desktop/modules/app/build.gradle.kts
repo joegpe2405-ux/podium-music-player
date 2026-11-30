@@ -44,6 +44,7 @@ dependencies {
     implementation(project(":sources:local"))
     implementation(project(":sources:youtubemusic"))
     implementation(project(":sources:addon"))
+    implementation(project(":sources:spotify"))
     implementation(project(":player:api"))
     implementation(project(":player:service"))
     implementation(project(":feature:library"))

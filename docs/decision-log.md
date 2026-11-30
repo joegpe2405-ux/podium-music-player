@@ -2200,3 +2200,42 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   Settings ▸ Appearance ▸ Theme and Now Playing, reached from the side display and the keys.
 
 **Later (2026-11-30):** on the desk the computer's keyboard types into every field; the on-screen Podium keyboard and its Settings row are gone there (owner). Sign-in was refused on Windows because the JDK silently drops the `Origin` header; the app now allows it at startup and in the build's jvmArgs. The owner then asked for it to read like a computer's music player: the deck is lower (the Wheel 124–168 dp) so the displays get the height; its right side holds the volume, the heart and Go to album (the Wheel still does all of it); and Now Playing on a wide display keeps the portrait composition in a column at the left with the lyrics beside it (`sidePane`, `LyricsScreen(pane = true)`: no paper of its own, the display's ink, and a click answers what Center would, since the Wheel stays Now Playing's). Then (same night) the owner took the Wheel off the desk altogether ("practical on a phone, not on a computer"): no deck; the playing song sits on its own strip under the places, and the volume, heart and Go to album float at the main display's lower right (the paper keeps clear of them through the screen's bottom inset). The mouse and the keyboard do what the Wheel did, and the Wheel's tour is skipped on the desk. Sign-in reads any Firefox-family browser's cookie store (Zen, Floorp, LibreWolf, Waterfox: any `Profiles` folder under AppData), opens the default browser, and keeps watching even if no browser could be opened. Later still the top bar lost its folder and light/dark keys and the main display's header its play indicator (owner): Settings has "Dark mode" and "Add a music folder" on the desk (`LocalDeskSettings`), and leaves out the rows a computer has no use for (Podium body, battery in title bar, haptics). The side display's Music section (the computer's own songs) is hidden unless Settings ▸ Computer music in sidebar shows it (owner: the online library is what he uses).
+
+### D-113 · Spotify as a second online service, played the way spotifast does it
+- **Context:** the owner (2026-11-30) wants one app for all their music, switching in one click
+  between YouTube Music, Spotify and (later) SoundCloud, inside Podium on Windows. They asked for
+  Spotify the way [spotifast](https://github.com/crmne/spotifast) (MIT) does it, knowing it plays
+  with Premium only, and to share the app with friends and on GitHub.
+- **Decision:** a `:sources:spotify` module (pure JVM, desktop build only for now), an ONLINE
+  source beside YouTube Music. This amends D-48's "YouTube Music is the sole online provider":
+  there may be several online services; **one is shown at a time**, chosen on the desk's top bar.
+  - **The listener's own Spotify app.** Spotify's Development Mode lets one app serve five accounts
+    and needs Premium on the account that makes it (February 2026). Like spotifast, each listener
+    makes their own app at developer.spotify.com (redirect `http://127.0.0.1:8989/login`, Web API)
+    and pastes its Client ID; Podium signs in with Authorization Code + PKCE, so no secret ships.
+    Its grant (rotating refresh token) is sealed in the `CredentialStore`.
+  - **The Web API** for search (ten results per kind for personal apps), albums, artists (top
+    tracks fall back to an artist search since they were withdrawn), playlists (`/items`, falling
+    back to `/tracks`), liked songs (read and write), saved albums, followed artists, the last 50
+    songs played, and home shelves built from them. Spotify offers no recommendations to such apps,
+    so `RECOMMENDATIONS` is unavailable and nothing invents them.
+  - **Playback through librespot** (MIT), bundled by the installer and run as its own program: a
+    Spotify Connect device named Podium, audio to standard output as raw PCM. `LibrespotStreams`
+    serves it as a WAV on 127.0.0.1, so libVLC plays it like any stream and the queue, volume,
+    Now Playing and likes stay Podium's (DirectStream, ADR-013). Opening or seeking the WAV asks the
+    Web API to play that song from that position on the Podium device; bytes are paced to 1.5× real
+    time after a ten-second head start, and silence closes a song that ends a moment early.
+    librespot asks for its own playback approval in the browser the first time and keeps its
+    credential in Podium's folder. No downloads, no caching of audio (`--disable-audio-cache`).
+  - **The switcher** (`DeskServices`) lists the online services by name; a click puts that one first
+    among the online sources (`SourceSettings.move`), so every screen, the search, the library and
+    the account show it, and the main display returns to its Online place. Each account keeps its
+    own likes and history (account keys), and LOCAL stays apart (D-34).
+- **Basis:** `UNOFFICIAL_API`: the Web API is official, but librespot is not, and Spotify's
+  Developer Policy forbids apps "integrated with streams or content from another service". The
+  owner chose this knowing it; the risk is to the listener's own account. Spotify's marks aren't
+  used in Podium's name; its content is attributed. Identity rules are unchanged: a Spotify song
+  falls back to another service only at matcher tier EXACT (ISRCs help), never mid-track.
+- **Not verified:** Spotify isn't reachable from the build machine and the owner has no Premium, so
+  sign-in and playback were checked only against a scripted Web API and a stand-in for librespot.
+  A friend with Premium tests it on Windows.

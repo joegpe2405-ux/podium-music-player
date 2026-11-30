@@ -50,6 +50,9 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import app.podium.core.designsystem.component.illuminated
 import app.podium.core.designsystem.component.MiniPlayer
 import app.podium.core.designsystem.component.SectionHeader
@@ -234,6 +237,21 @@ internal fun DeskTopBar(
     val onlineStatus by graph.online.status.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     var text by remember { mutableStateOf("") }
+    // Another online service chosen on the top bar (D-113): show its place, not the last one's pages.
+    val activeOnline by remember(graph) {
+        graph.registry.connectedSources.map { all ->
+            all.firstOrNull { it.enabled && it.descriptor.environment == app.podium.sources.api.MusicEnvironment.ONLINE }?.sourceId
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(null)
+    var shownOnline by remember { mutableStateOf<app.podium.core.model.SourceId?>(null) }
+    LaunchedEffect(activeOnline) {
+        val was = shownOnline
+        shownOnline = activeOnline
+        if (was != null && activeOnline != null && was != activeOnline) {
+            text = ""
+            navigator.jumpTo(listOf(Dest.Home, Dest.Online(OnlinePlace.Menu)))
+        }
+    }
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier.align(Alignment.CenterStart),

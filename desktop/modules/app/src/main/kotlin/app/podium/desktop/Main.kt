@@ -121,7 +121,11 @@ private fun runPodium() = application {
                 form = DeviceForm.DESK,
                 darkTheme = dark,
                 // The account on the top bar (D-112); light/dark and adding a folder live in Settings.
-                deskAccount = { app.podium.DeskAccount(graph.youtubeMusic, graph) },
+                // …and beside it the online services, one click apart (D-113).
+                deskAccount = {
+                    app.podium.DeskAccount(app.podium.rememberActiveOnline(graph), graph)
+                    app.podium.DeskServices(graph)
+                },
             )
             }
         }
