@@ -105,10 +105,17 @@ class AppGraph(val context: Context = Context.Desktop) {
         openBrowser = ::openInBrowser,
     )
 
+    /**
+     * SoundCloud (D-114): the web app's own API, signed in from the listener's Firefox or Zen session
+     * like YouTube Music.
+     */
+    val soundCloud = app.podium.sources.soundcloud.SoundCloudSource(credentials, userAgent = { WEB_USER_AGENT })
+
     init {
         registry.register(localSource)
         registry.register(youtubeMusic)
         registry.register(spotify)
+        registry.register(soundCloud)
         sourceSettings.apply()
     }
 
@@ -116,7 +123,7 @@ class AppGraph(val context: Context = Context.Desktop) {
     val openAccount = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** The online services, in the order the top bar's switcher shows them (registration order). */
-    val onlineServices: List<app.podium.sources.api.MusicSource> get() = listOf(youtubeMusic, spotify)
+    val onlineServices: List<app.podium.sources.api.MusicSource> get() = listOf(youtubeMusic, spotify, soundCloud)
 
     /**
      * Make [id] the online service everything shows (D-113): the top bar's switcher. It goes first

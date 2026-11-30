@@ -67,6 +67,9 @@ the handheld form.
 **Spotify (D-113):** a second online service, chosen on the top bar beside YouTube Music; the
 installer bundles librespot to play it. See [SPOTIFY.md](SPOTIFY.md).
 
+**SoundCloud (D-114):** the third online service on the switcher, through soundcloud.com's own API;
+sign in from Firefox or Zen like YouTube Music. See `docs/decision-log.md` D-114.
+
 **Not on Windows yet:** crossfade, the equaliser and effects, autoplay after the queue, the audio
 meter (the orb and lyrics don't move with the music), the battery LED, tilt for the glitter, media
 keys outside the window and Windows' media overlay, PoTokens.

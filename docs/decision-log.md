@@ -2239,3 +2239,26 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
 - **Not verified:** Spotify isn't reachable from the build machine and the owner has no Premium, so
   sign-in and playback were checked only against a scripted Web API and a stand-in for librespot.
   A friend with Premium tests it on Windows.
+
+### D-114 · SoundCloud as a third online service, through its web app's own API
+- **Context:** the owner (2026-11-30) wants YouTube Music, Spotify and SoundCloud one click apart
+  inside Podium on Windows (D-113). SoundCloud closed sign-ups for API apps years ago, so there is
+  no official client id to hand to each listener.
+- **Decision:** a `:sources:soundcloud` module (pure JVM, desktop build only for now), an ONLINE
+  source beside YouTube Music and Spotify on the top bar's switcher.
+  - **api-v2, as soundcloud.com calls it.** Its public client id is read from the web app's own
+    scripts (`a-v2.sndcdn.com/assets/*.js`), the way yt-dlp does, kept, and read again when SoundCloud
+    refuses it (rotation). It belongs to SoundCloud, not the listener, so it's stored apart.
+  - **Signing in** is YouTube Music's flow (`webSignIn`): the listener signs in at soundcloud.com in
+    Firefox or Zen and Podium reads the `oauth_token` cookie (requests then carry
+    `Authorization: OAuth …`); pasting the cookie works for other browsers.
+  - **Catalogue and library:** search (tracks, people, albums, playlists), artists (tracks, albums,
+    playlists, related artists), sets, liked tracks (read and write), playlists and albums liked or
+    owned, followings, play history; home shelves from history, likes and SoundCloud's own mixes;
+    related tracks and an artist's top tracks for radio. Paging follows `next_href`.
+  - **Playback:** a fresh `/tracks/{id}` gives the stream list and its `track_authorization`;
+    progressive MP3 first, then HLS MP3, AAC, Opus. libVLC plays the link (DirectStream, four
+    minute lifetime). Go+ songs that only offer a 30-second preview are a miss, never a snippet.
+- **Basis:** `UNOFFICIAL_API`. Content is attributed to SoundCloud; no downloads.
+- **Not verified:** SoundCloud isn't reachable from the build machine; checked against scripted
+  answers only. The owner tests it on Windows.
