@@ -98,6 +98,7 @@ fun main() = application {
                 form = DeviceForm.DESK,
                 darkTheme = dark,
                 // The window's keys on the top bar (D-112), in place of a menu bar.
+                deskAccount = { app.podium.DeskAccount(graph.youtubeMusic, graph) },
                 deskActions = {
                     DeskIconButton(PodiumSymbol.Library, "Add a music folder", onClick = { chooseFolder { graph.localSource.addRoot(it) } })
                     DeskIconButton(PodiumSymbol.Contrast, if (dark) "Light" else "Dark", onClick = {

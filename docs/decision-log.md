@@ -2182,6 +2182,11 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
     and hands it to the source's usual sign-in, which checks and seals it. Chrome and Edge seal
     their cookies to the browser, so they keep the paste, which now also accepts "Cookie: …",
     header blocks and the JSON of "Copy all". Nothing leaves the computer.
+  - **The account at the top left** (owner, 2026-11-30): the account's picture and name, or an
+    empty portrait while signed out; pointing at it or clicking opens a small panel. "Sign in with
+    your browser" opens the sign-in page in Firefox and watches Firefox's session
+    (`BrowserSignIn`), so Podium comes back signed in by itself; "Paste a session instead" keeps
+    the other browsers' way. Signed in, the panel signs out.
     Every display is a `VirtualScreen` in the chosen theme; the body and the Wheel keep the finish.
   - **Glass on the desk is frosted, iPhone-like** (owner, 2026-11-30: the flat body looked plain).
     The body wears the playing cover, spread and blurred (`DeskBackdrop`), over the album's

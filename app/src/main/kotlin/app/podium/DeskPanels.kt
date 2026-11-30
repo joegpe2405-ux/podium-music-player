@@ -74,6 +74,9 @@ internal fun BoxScope.DeskDisplay(on: Boolean, content: @Composable BoxScope.() 
 /** A place on the side display, and the paper that leads to it from Home. */
 private val PlaceHeight = 38.dp
 
+/** Concentric with the display's corner, across the place's inset from its edge (D-103). */
+private val PlaceCorner = app.podium.core.designsystem.shell.ScreenCorner - Spacing.m
+
 private data class DeskPlace(val label: String, val path: List<Dest>)
 
 private val LibraryPlaces = listOf(
@@ -129,7 +132,7 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     fun Place(label: String, lit: Boolean, onClick: () -> Unit) {
         // Glass marks the place with a soft wash (its lens); the matte displays light the text (D-29).
         val glass = colors.style == DisplayStyle.GLASS
-        val wash = if (lit && glass) Modifier.background(colors.labelPrimary.copy(alpha = 0.08f), ContinuousShape(10.dp)) else Modifier
+        val wash = if (lit && glass) Modifier.background(colors.labelPrimary.copy(alpha = 0.08f), ContinuousShape(PlaceCorner)) else Modifier
         val color = when {
             lit -> colors.labelPrimary
             glass -> colors.labelPrimary.copy(alpha = 0.78f)
@@ -138,7 +141,7 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
         Box(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = Spacing.s)
+                .padding(horizontal = Spacing.m)
                 .then(wash)
                 // Never takes the keyboard's focus: Enter and Space belong to the Wheel.
                 .focusProperties { canFocus = false }
@@ -154,7 +157,7 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
         }
     }
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.s)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.m)) {
         Place(HomePlace.label, !onNowPlaying && current == HomePlace) { navigator.jumpTo(HomePlace.path) }
         if (snapshot.isActive) Place("Now Playing", onNowPlaying) { navigator.showNowPlaying() }
         SectionHeader("Music")
@@ -213,6 +216,8 @@ internal fun DeskTopBar(
     navigator: Navigator,
     requests: SearchRequests,
     actions: (@Composable RowScope.() -> Unit)?,
+    /** At the top left, before back: the account (the window brings it). */
+    leading: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val colors = PodiumTheme.colors
     val type = PodiumTheme.type
@@ -220,7 +225,14 @@ internal fun DeskTopBar(
     val focus = LocalFocusManager.current
     var text by remember { mutableStateOf("") }
     Box(Modifier.fillMaxSize()) {
-        DeskIconButton(PodiumSymbol.ChevronLeft, "Back", onClick = { navigator.pop() }, modifier = Modifier.align(Alignment.CenterStart))
+        Row(
+            Modifier.align(Alignment.CenterStart),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            leading?.invoke(this)
+            DeskIconButton(PodiumSymbol.ChevronLeft, "Back", onClick = { navigator.pop() })
+        }
         if (onlineStatus != null) {
             val shape = ContinuousShape.Capsule
             BasicTextField(

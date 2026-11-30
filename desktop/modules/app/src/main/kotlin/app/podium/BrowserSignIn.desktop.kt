@@ -1,0 +1,94 @@
+package app.podium
+
+import app.podium.sources.api.MusicSource
+import app.podium.sources.api.SignInResult
+import app.podium.sources.api.WebSignIn
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import java.awt.Desktop
+import java.io.File
+import java.net.URI
+
+/**
+ * Signing in from the account key on the top bar (D-112): Podium opens the provider's page in
+ * Firefox, the listener signs in there as they always do, and Podium notices the new session in
+ * Firefox's cookie store ([FirefoxSession]) and signs in with it by itself. Nothing to copy.
+ * Without Firefox, the page opens in the default browser and the paste ([DesktopSignIn]) is the way.
+ */
+internal class BrowserSignIn(private val source: MusicSource, private val scope: CoroutineScope) {
+
+    sealed interface State {
+        data object Idle : State
+        /** The page is open; Podium is watching for the session. [firefox] false: another browser opened. */
+        data class Waiting(val firefox: Boolean) : State
+        data class Failed(val message: String) : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> get() = _state
+    private var watching: Job? = null
+
+    fun start() {
+        val flow = source.auth?.webSignIn ?: return
+        watching?.cancel()
+        val firefox = firefox()
+        runCatching {
+            if (firefox != null) ProcessBuilder(firefox.absolutePath, flow.startUrl).start()
+            else Desktop.getDesktop().browse(URI(flow.startUrl))
+        }.onFailure {
+            _state.value = State.Failed("Couldn't open the browser. Open ${host(flow.cookieOrigin)} yourself, sign in, then try again.")
+            return
+        }
+        _state.value = State.Waiting(firefox = firefox != null)
+        watching = scope.launch(Dispatchers.IO) { watch(flow) }
+    }
+
+    fun cancel() {
+        watching?.cancel()
+        _state.value = State.Idle
+    }
+
+    private suspend fun watch(flow: WebSignIn) {
+        val domain = host(flow.cookieOrigin).split('.').takeLast(2).joinToString(".")
+        // A session Firefox already had may be an old one the service no longer takes; only a
+        // session that changes after that is tried again.
+        var tried: String? = null
+        val until = System.currentTimeMillis() + WATCH_MS
+        while (System.currentTimeMillis() < until) {
+            val found = FirefoxSession.read(domain, flow.doneWhenCookies)
+            if (found is FirefoxSession.Result.Found && found.cookieHeader != tried) {
+                tried = found.cookieHeader
+                when (runCatching { source.auth?.signIn(mapOf(WebSignIn.SESSION_KEY to found.cookieHeader)) }.getOrNull()) {
+                    SignInResult.SignedIn -> {
+                        _state.value = State.Idle
+                        return
+                    }
+                    else -> Unit // keep watching: the sign-in may still be finishing
+                }
+            }
+            delay(POLL_MS)
+        }
+        _state.value = State.Failed(
+            "Podium didn't see a sign-in in Firefox. Sign in at ${host(flow.cookieOrigin)} in Firefox and try again, or paste the session from another browser.",
+        )
+    }
+
+    /** Firefox itself, if it's installed in one of its usual places. */
+    private fun firefox(): File? {
+        val roots = listOfNotNull(System.getenv("ProgramFiles"), System.getenv("ProgramFiles(x86)"), System.getenv("LOCALAPPDATA"))
+        return roots.map { File(it, "Mozilla Firefox/firefox.exe") }.firstOrNull { it.isFile }
+            ?: listOf("/usr/bin/firefox", "/Applications/Firefox.app/Contents/MacOS/firefox").map(::File).firstOrNull { it.isFile }
+    }
+
+    private fun host(origin: String) = runCatching { URI(origin).host }.getOrNull() ?: origin
+
+    private companion object {
+        const val POLL_MS = 2_500L
+        const val WATCH_MS = 5 * 60_000L
+    }
+}

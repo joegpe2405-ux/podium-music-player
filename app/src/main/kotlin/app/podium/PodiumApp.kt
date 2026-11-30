@@ -412,6 +412,8 @@ fun PodiumApp(
     darkTheme: Boolean? = null,
     /** The window's own keys on the desk's top bar (D-112): add a folder, light or dark. */
     deskActions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
+    /** The account at the top left of the desk (D-112), brought by the window. */
+    deskAccount: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
 ) {
     val appearance by graph.deviceSettings.appearance.collectAsStateWithLifecycle()
     val preview by graph.deviceSettings.preview.collectAsStateWithLifecycle()
@@ -748,7 +750,7 @@ fun PodiumApp(
                             screen = screenContent,
                             nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskNowPlaying(graph, snapshot, navigator, atmosphere) } },
                             wheel = wheelContent,
-                            topBar = { DeskTopBar(graph, navigator, searchRequests, deskActions) },
+                            topBar = { DeskTopBar(graph, navigator, searchRequests, deskActions, deskAccount) },
                         )
                     } else {
                         DeviceLayout(
