@@ -23,6 +23,9 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.podium.core.designsystem.shell.DeviceForm
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import app.podium.AppGraph
 import app.podium.PodiumApp
 import app.podium.core.interaction.InputRouter
@@ -57,6 +60,9 @@ fun main() = application {
         Thread({ Thread.sleep(1_500); exitProcess(0) }, "podium-exit").apply { isDaemon = true }.start()
     }
     LaunchedEffect(Unit) { graph.startListening() }
+    // Light or dark (D-112): dark to begin with, like the Podium on the phone; kept between runs.
+    val prefs = remember { java.util.prefs.Preferences.userRoot().node("app/podium/desktop") }
+    var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     val state = rememberWindowState(size = DpSize(1280.dp, 720.dp), position = WindowPosition.PlatformDefault)
     Window(
         onCloseRequest = turnOff,
@@ -70,6 +76,12 @@ fun main() = application {
             Menu("Music") {
                 Item("Add a music folder…", onClick = { chooseFolder { graph.localSource.addRoot(it) } })
                 Item("Scan folders again", onClick = { graph.localSource.refresh() })
+            }
+            Menu("View") {
+                CheckboxItem("Dark", checked = dark, onCheckedChange = {
+                    dark = it
+                    prefs.putBoolean("dark", it)
+                })
             }
             Menu("Wheel") {
                 Item("Menu (Esc)", onClick = { keys.press(WheelButton.MENU) })
@@ -100,6 +112,7 @@ fun main() = application {
                 inputRouter = router,
                 // The wide, 16:9 Podium (D-112).
                 form = DeviceForm.DESK,
+                darkTheme = dark,
             )
         }
     }

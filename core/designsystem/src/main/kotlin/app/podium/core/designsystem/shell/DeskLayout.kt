@@ -45,9 +45,8 @@ val LocalDeviceForm = staticCompositionLocalOf { DeviceForm.HANDHELD }
 /**
  * The desk arrangement (D-112). Two displays set side by side in the body: a narrow one for the
  * places ([sidebar]) and the main one ([screen]), which holds the same paper as the handheld. Below
- * them the deck: [nowPlaying] on its own strip at the left, the Wheel in the middle, the power
- * button and lights at the right. Each display is a [VirtualScreen] in the chosen theme; the body
- * and the Wheel keep the chosen finish.
+ * them the deck: [nowPlaying] on its own strip at the left and the Wheel in the middle. Each display
+ * is a [VirtualScreen] in the chosen theme; the body and the Wheel keep the chosen finish.
  */
 @Composable
 fun DeskLayout(
@@ -56,9 +55,6 @@ fun DeskLayout(
     screen: @Composable BoxScope.() -> Unit,
     nowPlaying: @Composable BoxScope.() -> Unit,
     wheel: @Composable (diameter: Dp) -> Unit,
-    powerButton: @Composable () -> Unit,
-    indicators: @Composable () -> Unit = {},
-    keyboardOpen: Boolean = false,
 ) {
     BoxWithConstraints(modifier.padding(Spacing.l)) {
         val diameter = (maxHeight * 0.25f).coerceIn(148.dp, 210.dp)
@@ -77,18 +73,9 @@ fun DeskLayout(
                     )
                 }
                 Box(Modifier.padding(horizontal = Spacing.xl)) { wheel(diameter) }
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    Row(
-                        Modifier.align(Alignment.CenterEnd).padding(end = Spacing.s),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.xl),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (!keyboardOpen) {
-                            indicators()
-                            powerButton()
-                        }
-                    }
-                }
+                // No lights or power button on the desk (owner, 2026-11-30): a window is closed, not
+                // switched off, and a computer has no battery LED to mirror. Empty, so the Wheel stays centred.
+                Box(Modifier.weight(1f).fillMaxHeight())
             }
         }
     }
@@ -122,7 +109,7 @@ fun DeskBackdrop(art: ImageBitmap?, atmosphere: Atmosphere, modifier: Modifier =
                 )
             }
         }
-        Box(Modifier.matchParentSize().background(colors.canvas.copy(alpha = if (colors.isDark) 0.38f else 0.30f)))
+        Box(Modifier.matchParentSize().background(colors.canvas.copy(alpha = if (colors.isDark) 0.55f else 0.30f)))
     }
 }
 

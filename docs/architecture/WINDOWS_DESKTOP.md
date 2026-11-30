@@ -42,8 +42,9 @@ into `*.android.kt` siblings, without changing what they do on the phone: `Theme
 ## The desk (D-112)
 
 On Windows Podium is built wide, 16:9 (`DeviceForm.DESK`, `DeskLayout`): a side display with the
-places, the main display with the usual paper, and a deck along the bottom with the playing song,
-the Wheel, the lights and the power button. `Main.kt` passes `form = DeviceForm.DESK`; the phone keeps
+places, the main display with the usual paper, and a deck along the bottom with the playing song
+and the Wheel. In Glass the body wears the playing cover, blurred, under frosted displays. Dark by
+default; **View ▸ Dark** switches it. `Main.kt` passes `form = DeviceForm.DESK`; the phone keeps
 the handheld form.
 
 ## What's different on Windows

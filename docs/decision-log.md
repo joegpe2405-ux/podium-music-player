@@ -2168,7 +2168,10 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
     it doesn't use the paper. The main display holds the same paper, screens and transitions as the
     handheld, only wider.
   - **The deck** along the bottom: the playing song on its own strip (the mini player, which then
-    leaves the main display), the Wheel in the middle, the lights and the power button at the right.
+    leaves the main display) and the Wheel in the middle. No lights and no power button on the desk
+    (owner, 2026-11-30): a window is closed rather than switched off, and there is no battery to show.
+  - **Dark by default**, like the Podium on the phone, with **View ▸ Dark** to switch; kept between
+    runs. The phone still follows the system.
     Every display is a `VirtualScreen` in the chosen theme; the body and the Wheel keep the finish.
   - **Glass on the desk is frosted, iPhone-like** (owner, 2026-11-30: the flat body looked plain).
     The body wears the playing cover, spread and blurred (`DeskBackdrop`), over the album's

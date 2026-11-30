@@ -408,6 +408,8 @@ fun PodiumApp(
     inputRouter: InputRouter? = null,
     /** The handheld Podium, or the wide one on a computer (D-112). */
     form: DeviceForm = DeviceForm.HANDHELD,
+    /** Light or dark; null follows the system. The Windows window lets the listener choose (D-112). */
+    darkTheme: Boolean? = null,
 ) {
     val appearance by graph.deviceSettings.appearance.collectAsStateWithLifecycle()
     val preview by graph.deviceSettings.preview.collectAsStateWithLifecycle()
@@ -415,6 +417,7 @@ fun PodiumApp(
     val displayImage by graph.displayImages.state.collectAsStateWithLifecycle()
     LaunchedEffect(effective.screen.imageUri) { graph.displayImages.show(effective.screen.imageUri) }
     PodiumTheme(
+        darkTheme = darkTheme ?: androidx.compose.foundation.isSystemInDarkTheme(),
         displayTheme = effective.display,
         display = effective.screen,
         displayImage = displayImage.image?.takeIf { displayImage.uri == effective.screen.imageUri },
@@ -740,9 +743,6 @@ fun PodiumApp(
                             screen = screenContent,
                             nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskNowPlaying(graph, snapshot, navigator, atmosphere) } },
                             wheel = wheelContent,
-                            powerButton = powerContent,
-                            indicators = indicatorContent,
-                            keyboardOpen = keyboard.isOpen,
                         )
                     } else {
                         DeviceLayout(
