@@ -16,7 +16,17 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,11 +65,14 @@ fun DeskLayout(
     screen: @Composable BoxScope.() -> Unit,
     nowPlaying: @Composable BoxScope.() -> Unit,
     wheel: @Composable (diameter: Dp) -> Unit,
+    /** Along the top, where the window's title bar was: the search, the window's own keys. */
+    topBar: @Composable () -> Unit = {},
 ) {
-    BoxWithConstraints(modifier.padding(Spacing.l)) {
+    BoxWithConstraints(modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l)) {
         val diameter = (maxHeight * 0.25f).coerceIn(148.dp, 210.dp)
         val sidebarWidth = (maxWidth * 0.2f).coerceIn(200.dp, 280.dp)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+            Box(Modifier.fillMaxWidth().height(DeskTopBarHeight), contentAlignment = Alignment.Center) { topBar() }
             Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 VirtualScreen(Modifier.width(sidebarWidth).fillMaxHeight(), content = sidebar)
                 VirtualScreen(Modifier.weight(1f).fillMaxHeight(), content = screen)
@@ -114,3 +127,47 @@ fun DeskBackdrop(art: ImageBitmap?, atmosphere: Atmosphere, modifier: Modifier =
 }
 
 private val DeskBlur = 90.dp
+
+/** The desk's top bar, from the window's top edge. */
+val DeskTopBarHeight = 48.dp
+
+/**
+ * A pane on the desk's top bar (D-112): frosted like the displays in Glass, a solid raised surface
+ * on the matte themes.
+ */
+@Composable
+fun Modifier.deskPane(shape: androidx.compose.ui.graphics.Shape): Modifier {
+    val colors = PodiumTheme.colors
+    return if (colors.style == app.podium.core.designsystem.theme.DisplayStyle.GLASS) {
+        this
+            .background(colors.canvas.copy(alpha = if (colors.isDark) 0.5f else 0.56f), shape)
+            .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = if (colors.isDark) 0.18f else 0.6f), shape)
+    } else {
+        this.background(colors.canvasRaised, shape)
+    }
+}
+
+/** A round key on the desk's top bar (D-112). Never takes the keyboard's focus: keys belong to the Wheel. */
+@Composable
+fun DeskIconButton(
+    symbol: app.podium.core.designsystem.symbol.PodiumSymbol,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = PodiumTheme.colors
+    Box(
+        modifier
+            .size(36.dp)
+            .deskPane(androidx.compose.foundation.shape.CircleShape)
+            .focusProperties { canFocus = false }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
+            .semantics {
+                role = Role.Button
+                this.contentDescription = contentDescription
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        app.podium.core.designsystem.symbol.Symbol(symbol, colors.labelPrimary, size = 20.dp, weight = 500)
+    }
+}

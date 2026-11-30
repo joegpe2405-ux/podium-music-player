@@ -2170,8 +2170,18 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   - **The deck** along the bottom: the playing song on its own strip (the mini player, which then
     leaves the main display) and the Wheel in the middle. No lights and no power button on the desk
     (owner, 2026-11-30): a window is closed rather than switched off, and there is no battery to show.
-  - **Dark by default**, like the Podium on the phone, with **View ▸ Dark** to switch; kept between
-    runs. The phone still follows the system.
+  - **Dark by default**, like the Podium on the phone, with a light/dark key on the top bar; kept
+    between runs. The phone still follows the system.
+  - **A top bar instead of a menu bar** (owner, 2026-11-30): back, an online search that searches as
+    you type (on the main display's Search, through `SearchRequests`), and the window's keys (add a
+    music folder, light or dark). On Windows the native title bar takes the app's colour through
+    DWM (dark mode; the exact colour on Windows 11), so no white strip is left.
+  - **Sign in with one click from Firefox** (owner, 2026-11-30: pasting a header was too hard).
+    `FirefoxSession` reads the listener's own Firefox session for the site from the profile's
+    cookie store (copied first, as Firefox holds it open), as yt-dlp's cookies-from-browser does,
+    and hands it to the source's usual sign-in, which checks and seals it. Chrome and Edge seal
+    their cookies to the browser, so they keep the paste, which now also accepts "Cookie: …",
+    header blocks and the JSON of "Copy all". Nothing leaves the computer.
     Every display is a `VirtualScreen` in the chosen theme; the body and the Wheel keep the finish.
   - **Glass on the desk is frosted, iPhone-like** (owner, 2026-11-30: the flat body looked plain).
     The body wears the playing cover, spread and blurred (`DeskBackdrop`), over the album's

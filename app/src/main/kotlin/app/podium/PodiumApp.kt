@@ -410,6 +410,8 @@ fun PodiumApp(
     form: DeviceForm = DeviceForm.HANDHELD,
     /** Light or dark; null follows the system. The Windows window lets the listener choose (D-112). */
     darkTheme: Boolean? = null,
+    /** The window's own keys on the desk's top bar (D-112): add a folder, light or dark. */
+    deskActions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
 ) {
     val appearance by graph.deviceSettings.appearance.collectAsStateWithLifecycle()
     val preview by graph.deviceSettings.preview.collectAsStateWithLifecycle()
@@ -467,6 +469,8 @@ fun PodiumApp(
         }
         val router = remember(inputRouter) { inputRouter ?: InputRouter() }
         val overlay = remember { OverlayHost() }
+        // Searches from the desk's top bar (D-112), for the online Search screen.
+        val searchRequests = remember { app.podium.feature.online.SearchRequests() }
         // A moment that takes the whole display (D-104): Now Playing's vinyl.
         val immersive = remember { ImmersiveHost() }
         // Typing (D-45): fields open the Podium keyboard where the Wheel is, or the phone's.
@@ -575,6 +579,7 @@ fun PodiumApp(
             LocalKeyboardStyle provides if (podiumKeyboard) KeyboardStyle.PODIUM else KeyboardStyle.PHONE,
             LocalPodiumSpace provides space,
             LocalDeviceForm provides form,
+            app.podium.feature.online.LocalSearchRequests provides if (form == DeviceForm.DESK) searchRequests else null,
         ) {
          // The playing cover, read through the app's artwork loader (provided just above; read before
          // it, every cover came back empty and the artwork atmosphere never showed). Glass's
@@ -743,6 +748,7 @@ fun PodiumApp(
                             screen = screenContent,
                             nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskNowPlaying(graph, snapshot, navigator, atmosphere) } },
                             wheel = wheelContent,
+                            topBar = { DeskTopBar(graph, navigator, searchRequests, deskActions) },
                         )
                     } else {
                         DeviceLayout(

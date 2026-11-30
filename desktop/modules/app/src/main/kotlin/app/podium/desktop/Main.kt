@@ -17,12 +17,13 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import app.podium.core.designsystem.shell.DeviceForm
+import app.podium.core.designsystem.shell.DeskIconButton
+import app.podium.core.designsystem.symbol.PodiumSymbol
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -72,25 +73,8 @@ fun main() = application {
         onKeyEvent = keys::onKey,
     ) {
         window.minimumSize = java.awt.Dimension(960, 540)
-        MenuBar {
-            Menu("Music") {
-                Item("Add a music folder…", onClick = { chooseFolder { graph.localSource.addRoot(it) } })
-                Item("Scan folders again", onClick = { graph.localSource.refresh() })
-            }
-            Menu("View") {
-                CheckboxItem("Dark", checked = dark, onCheckedChange = {
-                    dark = it
-                    prefs.putBoolean("dark", it)
-                })
-            }
-            Menu("Wheel") {
-                Item("Menu (Esc)", onClick = { keys.press(WheelButton.MENU) })
-                Item("Play or pause (Space)", onClick = { keys.press(WheelButton.PLAY_PAUSE) })
-                Item("Previous (←)", onClick = { keys.press(WheelButton.PREVIOUS) })
-                Item("Next (→)", onClick = { keys.press(WheelButton.NEXT) })
-                Item("Select (Enter, hold for more)", onClick = { keys.press(WheelButton.CENTER) })
-            }
-        }
+        // The title bar takes the app's colour, so there's no white strip above it (D-112).
+        LaunchedEffect(dark) { TitleBar.tint(window, dark) }
         Box(
             Modifier.fillMaxSize().onPointerEvent(PointerEventType.Scroll) { event ->
                 // Something that scrolls by itself (the side display's places) keeps its scroll.
@@ -113,6 +97,14 @@ fun main() = application {
                 // The wide, 16:9 Podium (D-112).
                 form = DeviceForm.DESK,
                 darkTheme = dark,
+                // The window's keys on the top bar (D-112), in place of a menu bar.
+                deskActions = {
+                    DeskIconButton(PodiumSymbol.Library, "Add a music folder", onClick = { chooseFolder { graph.localSource.addRoot(it) } })
+                    DeskIconButton(PodiumSymbol.Contrast, if (dark) "Light" else "Dark", onClick = {
+                        dark = !dark
+                        prefs.putBoolean("dark", dark)
+                    })
+                },
             )
         }
     }

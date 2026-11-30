@@ -1,6 +1,26 @@
 package app.podium
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import app.podium.core.designsystem.shell.DeskIconButton
+import app.podium.core.designsystem.shell.deskPane
+import app.podium.core.designsystem.symbol.PodiumSymbol
+import app.podium.core.designsystem.symbol.Symbol
+import app.podium.feature.online.SearchRequests
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -100,6 +120,8 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     }
     // The deepest place the paper has passed through.
     val current = places.filter { backStack.size >= it.path.size && it.path.indices.all { i -> backStack[i] == it.path[i] } }
+        // Home is lit only on Home itself, not everywhere below it.
+        .filter { it != HomePlace || backStack.size == 1 }
         .maxByOrNull { it.path.size }
     val onNowPlaying = backStack.last() == Dest.NowPlaying || backStack.last() == Dest.Lyrics || backStack.last() == Dest.UpNext
 
@@ -180,3 +202,80 @@ internal fun BoxScope.DeskNowPlaying(graph: AppGraph, snapshot: PlaybackSnapshot
         },
     )
 }
+
+/**
+ * The desk's top bar (D-112), where the window's title bar was: back, the search, and the window's
+ * own keys ([actions]). Typing searches online as you type, on the main display's Search.
+ */
+@Composable
+internal fun DeskTopBar(
+    graph: AppGraph,
+    navigator: Navigator,
+    requests: SearchRequests,
+    actions: (@Composable RowScope.() -> Unit)?,
+) {
+    val colors = PodiumTheme.colors
+    val type = PodiumTheme.type
+    val onlineStatus by graph.online.status.collectAsStateWithLifecycle()
+    val focus = LocalFocusManager.current
+    var text by remember { mutableStateOf("") }
+    Box(Modifier.fillMaxSize()) {
+        DeskIconButton(PodiumSymbol.ChevronLeft, "Back", onClick = { navigator.pop() }, modifier = Modifier.align(Alignment.CenterStart))
+        if (onlineStatus != null) {
+            val shape = ContinuousShape.Capsule
+            BasicTextField(
+                value = text,
+                onValueChange = { value ->
+                    text = value
+                    if (value.isNotBlank()) {
+                        requests.request(value)
+                        navigator.jumpTo(OnlineSearchPath)
+                    }
+                },
+                singleLine = true,
+                textStyle = type.body.copy(color = colors.labelPrimary),
+                cursorBrush = SolidColor(colors.labelPrimary),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .width(440.dp)
+                    .height(38.dp)
+                    // Esc leaves the field (the Wheel's MENU is the next Esc).
+                    .onPreviewKeyEvent { event ->
+                        if (event.key == Key.Escape && event.type == KeyEventType.KeyDown) {
+                            focus.clearFocus()
+                            true
+                        } else false
+                    },
+                decorationBox = { field ->
+                    Row(
+                        Modifier.fillMaxSize().deskPane(shape).padding(horizontal = Spacing.l),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Symbol(PodiumSymbol.Search, colors.labelSecondary, size = 20.dp)
+                        Box(Modifier.weight(1f).padding(start = Spacing.s), contentAlignment = Alignment.CenterStart) {
+                            if (text.isEmpty()) PodiumText("Search songs, artists, albums", type.body, colors.labelTertiary)
+                            field()
+                        }
+                        if (text.isNotEmpty()) {
+                            Box(
+                                Modifier
+                                    .focusProperties { canFocus = false }
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { text = "" },
+                            ) { Symbol(PodiumSymbol.Close, colors.labelSecondary, size = 18.dp) }
+                        }
+                    }
+                },
+            )
+        }
+        if (actions != null) {
+            Row(
+                Modifier.align(Alignment.CenterEnd),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                verticalAlignment = Alignment.CenterVertically,
+                content = actions,
+            )
+        }
+    }
+}
+
+private val OnlineSearchPath = listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(OnlinePlace.Search))

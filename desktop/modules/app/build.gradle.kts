@@ -35,6 +35,10 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:interaction"))
     implementation(project(":core:database"))
+    // Reading the listener's Firefox session for one-click sign-in (D-112).
+    implementation(libs.sqlite.bundled.jvm)
+    // The title bar's colour on Windows (D-112); the same JNA vlcj already brings.
+    implementation("net.java.dev.jna:jna-jpms:5.16.0")
     implementation(project(":core:lyrics"))
     implementation(project(":sources:api"))
     implementation(project(":sources:local"))

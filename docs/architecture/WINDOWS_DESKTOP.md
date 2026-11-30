@@ -44,7 +44,7 @@ into `*.android.kt` siblings, without changing what they do on the phone: `Theme
 On Windows Podium is built wide, 16:9 (`DeviceForm.DESK`, `DeskLayout`): a side display with the
 places, the main display with the usual paper, and a deck along the bottom with the playing song
 and the Wheel. In Glass the body wears the playing cover, blurred, under frosted displays. Dark by
-default; **View ▸ Dark** switches it. `Main.kt` passes `form = DeviceForm.DESK`; the phone keeps
+default; the top bar has the search, back, add a music folder and light/dark. `Main.kt` passes `form = DeviceForm.DESK`; the phone keeps
 the handheld form.
 
 ## What's different on Windows
@@ -52,8 +52,8 @@ the handheld form.
 | | Android | Windows |
 |---|---|---|
 | Player | Media3 `PlaybackService` | `VlcPlaybackController`: the same `QueueManager` and `QueueItemResolver`, libVLC (vlcj) as the engine; streams that need headers go through a local proxy |
-| Local music | MediaStore | Folders (`~/Music` to begin with; **Music ▸ Add a music folder…**), tags read with jaudiotagger |
-| Sign-in | The provider's page in a locked-down WebView | The listener signs in in their own browser and pastes the session (the request's Cookie header); Podium never sees the password |
+| Local music | MediaStore | Folders (`~/Music` to begin with; the top bar's **Add a music folder** key), tags read with jaudiotagger |
+| Sign-in | The provider's page in a locked-down WebView | The listener signs in in Firefox and Podium takes that session with one click (`FirefoxSession`); with another browser they paste the request's Cookie header. Podium never sees the password |
 | Secrets | AES-GCM, key in the Android Keystore | AES-GCM, key in a file in Podium's folder (readable by that Windows user) |
 | Challenge solver (D-98) | JavaScriptSandbox / WebView | GraalJS, in a context without host, file or network access |
 | PoTokens | A hidden WebView page | None yet (the resolver's other clients) |
