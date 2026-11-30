@@ -501,7 +501,8 @@ fun NowPlayingScreen(
             }
         },
         functional = {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(top = insets.top, bottom = insets.bottom)) {
+            // Beside a side pane (the desk) the screen's foot holds nothing under the song: it goes to the edge.
+            BoxWithConstraints(Modifier.fillMaxSize().padding(top = insets.top, bottom = if (sidePane != null) Spacing.edge else insets.bottom)) {
                 CompositionLocalProvider(LocalWindowWidth provides maxWidth) {
                 // Portrait only (D-108), so the display is always taller than it is wide; a short one
                 // still moves the cover beside the title, where a stacked cover would stop meaning much.
@@ -559,7 +560,7 @@ private fun PortraitLayout(p: NowPlayingParts) = StackedPortrait(p)
  */
 @Composable
 private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composable () -> Unit) {
-    val column = minOf(height * 0.68f, width * 0.45f)
+    val column = minOf(height * 0.86f, width * 0.5f)
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.width(column).fillMaxHeight()) {
             CompositionLocalProvider(LocalWindowWidth provides column) { StackedPortrait(p) }
