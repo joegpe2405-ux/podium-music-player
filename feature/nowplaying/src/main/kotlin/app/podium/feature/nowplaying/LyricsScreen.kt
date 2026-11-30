@@ -324,7 +324,7 @@ fun LyricsScreen(
                     quiet,
                 )
                 // Classic: no words to show, so the orb shows the music (D-83).
-                result == LyricsResult.NotFound && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "No lyrics found", page = {})
+                result == LyricsResult.NotFound && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "No lyrics found", world = !pane, page = {})
                 result == LyricsResult.NotFound -> Message("No lyrics found", "Lyrics for this song aren't available.", ink, quiet)
                 result == LyricsResult.Offline -> Message("Lyrics unavailable offline", if (pane) "Connect, then click here to try again." else "Connect, then press Center to try again.", ink, quiet)
                 result is LyricsResult.RateLimited -> Message(
@@ -352,10 +352,10 @@ fun LyricsScreen(
                         PodiumText("Instrumental", PodiumTheme.type.footnote, quiet, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 14.dp))
                     }
                 }
-                lyrics == Lyrics.Instrumental && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "Instrumental", page = {})
+                lyrics == Lyrics.Instrumental && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "Instrumental", world = !pane, page = {})
                 lyrics == Lyrics.Instrumental -> Message("Instrumental", "This song has no words.", ink, quiet)
-                else -> OrbStage(controller, pulse, orb, advancing, following = lyrics is Lyrics.Synced && following, paper, caption = null) { swell ->
-                    Lyric(lines.getOrElse(index) { "" }, ink, quiet, if (lyrics is Lyrics.Synced) shown else Int.MAX_VALUE, swell)
+                else -> OrbStage(controller, pulse, orb, advancing, following = lyrics is Lyrics.Synced && following, paper, caption = null, world = !pane) { swell ->
+                    Lyric(lines.getOrElse(index) { "" }, ink, quiet, if (lyrics is Lyrics.Synced) shown else Int.MAX_VALUE, swell, largest = if (pane) PaneLyricMax else 64.dp)
                 }
             }
             if (details && item != null) {
@@ -386,7 +386,7 @@ fun LyricsScreen(
  * (only before the song's first line), a quiet ellipsis waits.
  */
 @Composable
-private fun Lyric(text: String, color: Color, quiet: Color, shown: Int, swell: () -> Float = { 0f }) {
+private fun Lyric(text: String, color: Color, quiet: Color, shown: Int, swell: () -> Float = { 0f }, largest: androidx.compose.ui.unit.Dp = 64.dp) {
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val base = PodiumTheme.type.title
     val typeface = LocalLyricsTypeface.current
@@ -413,7 +413,7 @@ private fun Lyric(text: String, color: Color, quiet: Color, shown: Int, swell: (
         val marginY = maxHeight * 0.12f
         val widthPx = with(density) { (maxWidth - marginX * 2).toPx() }
         val heightPx = with(density) { (maxHeight - marginY * 2).toPx() }
-        val maxFont = with(density) { (maxHeight * 0.16f).coerceAtMost(64.dp).toPx() }
+        val maxFont = with(density) { (maxHeight * 0.16f).coerceAtMost(largest).toPx() }
         val minFont = with(density) { 20.sp.toPx() }
         val layout = remember(text, widthPx, heightPx, style) {
             LyricLayout.layout(text, widthPx, heightPx, maxFont, minFont) { word, px ->
@@ -511,3 +511,6 @@ private fun waitText(ms: Long): String {
 }
 
 private const val RETRY_SLACK_MS = 500L
+
+/** Beside the song (D-112) the words stay in proportion with the title and the cover, not a wall of type. */
+private val PaneLyricMax = 46.dp

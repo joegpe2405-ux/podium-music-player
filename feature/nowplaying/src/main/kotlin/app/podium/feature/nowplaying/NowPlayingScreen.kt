@@ -561,13 +561,28 @@ private fun PortraitLayout(p: NowPlayingParts) = StackedPortrait(p)
 @Composable
 private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composable () -> Unit) {
     val column = minOf(height * 0.86f, width * 0.5f)
+    // The column is laid out as a phone's is, then scaled up as a whole, so the title, the keys and
+    // the notes keep the same proportions to the cover they have on the phone instead of shrinking
+    // beside a large cover (owner, 2026-11-30).
+    // As far as the height allows too, so the cover keeps its share of a short display.
+    val scale = minOf(column / PhoneColumn, height / PhoneHeight).coerceIn(1f, 1.6f)
+    val density = LocalDensity.current
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.width(column).fillMaxHeight()) {
-            CompositionLocalProvider(LocalWindowWidth provides column) { StackedPortrait(p) }
+            CompositionLocalProvider(
+                LocalDensity provides androidx.compose.ui.unit.Density(density.density * scale, density.fontScale),
+                LocalWindowWidth provides column / scale,
+            ) { StackedPortrait(p) }
         }
         Box(Modifier.weight(1f).fillMaxHeight()) { side() }
     }
 }
+
+/** How wide a phone's Now Playing column is: the wide layout scales from it. */
+private val PhoneColumn = 400.dp
+
+/** How tall the stacked composition is on a phone, from the title bar down. */
+private val PhoneHeight = 620.dp
 
 /** Short screens: the cover sits beside the title, like the original's Now Playing. */
 @Composable
