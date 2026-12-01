@@ -121,7 +121,9 @@ class LibrespotStreams(
         val key = track.source.providerKey
         if (!key.all { it.isLetterOrDigit() }) return null
         return PlayableMedia(
-            uri = "http://127.0.0.1:$port/spotify/$key.wav?d=$duration",
+            // The album goes along: librespot plays a song from its album's context (see play()).
+            uri = "http://127.0.0.1:$port/spotify/$key.wav?d=$duration" +
+                (track.album?.id?.value?.substringAfter('|')?.takeIf { a -> a.all { it.isLetterOrDigit() } }?.let { "&a=$it" } ?: ""),
             mimeType = "audio/wav",
             durationMs = duration,
             sourceId = track.source.sourceId,
@@ -229,15 +231,17 @@ class LibrespotStreams(
         }
     }
 
-    private suspend fun play(api: SpotifyApi, key: String, positionMs: Long): PodiumError? {
+    /**
+     * Tell Spotify to play [key] on Podium's device from [positionMs]. librespot 0.8 can't resolve the
+     * context Spotify makes for a bare list of songs ("context is not available", 400), so a song is
+     * played inside its album ([albumKey]) from its own place there; a song without one is sent bare.
+     */
+    private suspend fun play(api: SpotifyApi, key: String, albumKey: String?, positionMs: Long): PodiumError? {
         repeat(2) {
             // The first start waits for the listener's playback approval in the browser.
             val wait = if (File(home, CREDENTIALS_FILE).isFile) 20_000L else 120_000L
             val device = device(api, wait) ?: return PodiumError.NotPlayable("Spotify's player isn't connected")
-            val body = buildJsonObject {
-                put("uris", JsonArray(listOf(JsonPrimitive("spotify:track:$key"))))
-                put("position_ms", positionMs)
-            }
+            val body = playBody(key, albumKey, positionMs)
             when (val result = api.put("/me/player/play", listOf("device_id" to device), body)) {
                 is Outcome.Success -> return null
                 is Outcome.Failure -> {
@@ -309,7 +313,8 @@ class LibrespotStreams(
         val mine = synchronized(lock) { ++generation }
         sink = null
         Thread.sleep(DRAIN_MS)
-        val problem = runBlocking { play(api, key, positionMs) }
+        val album = SpotifyAuthorizer.parseQuery(exchange.requestURI.rawQuery.orEmpty())["a"]?.takeIf { a -> a.isNotEmpty() && a.all { it.isLetterOrDigit() } }
+        val problem = runBlocking { play(api, key, album, positionMs) }
         if (problem != null || generation != mine) {
             exchange.sendResponseHeaders(503, -1)
             return
@@ -336,7 +341,16 @@ class LibrespotStreams(
             }
             throw e
         }
-        if (generation == mine) sink = null
+        if (generation == mine) {
+            sink = null
+            // The album would go on to its next song, unheard: stop it there, unless the next
+            // song has asked for the player meanwhile.
+            val device = deviceId
+            if (device != null) scope.launch {
+                kotlinx.coroutines.delay(2_000)
+                if (generation == mine) api.put("/me/player/pause", listOf("device_id" to device))
+            }
+        }
     }
 
     /**
@@ -424,6 +438,17 @@ class LibrespotStreams(
 
     companion object {
         const val CREDENTIALS_FILE = "credentials.json"
+
+        /** The Web API's play request: the song inside its album when there is one, else on its own. */
+        internal fun playBody(key: String, albumKey: String?, positionMs: Long) = buildJsonObject {
+            if (albumKey != null) {
+                put("context_uri", JsonPrimitive("spotify:album:$albumKey"))
+                put("offset", buildJsonObject { put("uri", JsonPrimitive("spotify:track:$key")) })
+            } else {
+                put("uris", JsonArray(listOf(JsonPrimitive("spotify:track:$key"))))
+            }
+            put("position_ms", positionMs)
+        }
         private const val CHUNK = 64 * 1024
         private const val QUEUE_CHUNKS = 32
         private const val DRAIN_MS = 200L

@@ -241,4 +241,14 @@ class SpotifySourceTest {
         }
         Unit
     }
+
+    @Test
+    fun `a song plays inside its album, which librespot can resolve, and alone only without one`() {
+        val inAlbum = LibrespotStreams.playBody("t1", "a1", 5000)
+        assertEquals("\"spotify:album:a1\"", inAlbum["context_uri"].toString())
+        assertEquals("{\"uri\":\"spotify:track:t1\"}", inAlbum["offset"].toString())
+        assertEquals("5000", inAlbum["position_ms"].toString())
+        val alone = LibrespotStreams.playBody("t1", null, 0)
+        assertEquals("[\"spotify:track:t1\"]", alone["uris"].toString())
+    }
 }

@@ -2246,6 +2246,10 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   says what to do (approve the player in the browser page Spotify opened, or sign in again) instead
   of handing libVLC a stream that never starts. librespot's lines and Podium's steps go to
   `%APPDATA%\Podium\files\librespot\podium-spotify.log` (no tokens, under 512 KB).
+  That log showed the real cause: librespot 0.8 can't resolve the context Spotify makes for a bare
+  list of songs (`context is not available`, 400, "Restriction violated"). A song is now played
+  inside its album (`context_uri` = the album, `offset` = the song), and the player is paused once
+  the song has been sent, so the album doesn't go on unheard.
 - **Not verified:** Spotify isn't reachable from the build machine and the owner has no Premium, so
   sign-in and playback were checked only against a scripted Web API and a stand-in for librespot.
   A friend with Premium tests it on Windows.
