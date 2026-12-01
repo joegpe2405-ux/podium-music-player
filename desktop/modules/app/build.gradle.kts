@@ -73,7 +73,7 @@ compose.desktop {
             // GraalJS and SQLite need modules jlink can't see from the bytecode; take the whole JDK.
             includeAllModules = true
             packageName = "Podium"
-            packageVersion = "0.1.14"
+            packageVersion = "0.1.15"
             description = "Podium: el reproductor de la rueda, para Windows"
             vendor = "Podium"
             licenseFile.set(rootDir.resolve("../LICENSE"))

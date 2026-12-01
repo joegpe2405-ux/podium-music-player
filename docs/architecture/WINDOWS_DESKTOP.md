@@ -67,6 +67,9 @@ the handheld form.
 **Spotify (D-113):** a second online service, chosen on the top bar beside YouTube Music; the
 installer bundles librespot to play it. See [SPOTIFY.md](SPOTIFY.md).
 
+**Layout (D-115):** places along the top bar (Home, Explore, Library), the main display across the
+whole width with the online service's card home, and a player bar beneath it.
+
 **SoundCloud (D-114):** the third online service on the switcher, through soundcloud.com's own API;
 sign in from Firefox or Zen like YouTube Music. See `docs/decision-log.md` D-114.
 

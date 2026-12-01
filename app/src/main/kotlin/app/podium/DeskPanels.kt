@@ -80,107 +80,64 @@ internal fun BoxScope.DeskDisplay(on: Boolean, content: @Composable BoxScope.() 
     }
 }
 
-/** A place on the side display, and the paper that leads to it from Home. */
-private val PlaceHeight = 38.dp
+/** One of the top bar's places (D-115): where it leads, and the pages that count as being there. */
+private data class DeskTab(val label: String, val path: List<Dest>, val holds: (Dest) -> Boolean)
 
-/** Concentric with the display's corner, across the place's inset from its edge (D-103). */
-private val PlaceCorner = app.podium.core.designsystem.shell.ScreenCorner - Spacing.m
+private fun onlinePath(place: OnlinePlace) = listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(place))
 
-private data class DeskPlace(val label: String, val path: List<Dest>)
+private val OnlineHomePath = onlinePath(OnlinePlace.Home)
 
-private val LibraryPlaces = listOf(
-    DeskPlace("Cover Flow", listOf(Dest.Home, Dest.Music, Dest.CoverFlow)),
-    DeskPlace("Albums", listOf(Dest.Home, Dest.Music, Dest.Albums)),
-    DeskPlace("Artists", listOf(Dest.Home, Dest.Music, Dest.Artists)),
-    DeskPlace("Songs", listOf(Dest.Home, Dest.Music, Dest.Songs)),
-    DeskPlace("Favorites", listOf(Dest.Home, Dest.Music, Dest.Favorites)),
-    DeskPlace("Playlists", listOf(Dest.Home, Dest.Music, Dest.Playlists)),
-)
-
-private fun online(place: OnlinePlace) =
-    DeskPlace(place.title, listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(place)))
-
-private val OnlinePlaces = listOf(
-    online(OnlinePlace.Home),
-    online(OnlinePlace.Search),
-    online(OnlinePlace.Explore),
-    online(OnlinePlace.Liked),
-    online(OnlinePlace.Playlists),
-    online(OnlinePlace.History),
-)
-
-private val HomePlace = DeskPlace("Home", listOf(Dest.Home))
-private val SettingsPlace = DeskPlace("Settings", listOf(Dest.Home, Dest.Settings))
+private val HomeTab = DeskTab("Home", OnlineHomePath) { it == Dest.Online(OnlinePlace.Home) || it is Dest.Online && it.place is OnlinePlace.Shelf }
+private val ExploreTab = DeskTab("Explore", onlinePath(OnlinePlace.Explore)) {
+    it is Dest.Online && (it.place == OnlinePlace.Explore || it.place is OnlinePlace.Genre || it.place == OnlinePlace.Radio || it.place == OnlinePlace.LiveRadio || it.place is OnlinePlace.LiveGenre)
+}
+private val LibraryTab = DeskTab("Library", onlinePath(OnlinePlace.Library)) {
+    it is Dest.Online && it.place in setOf(
+        OnlinePlace.Library, OnlinePlace.Liked, OnlinePlace.Playlists, OnlinePlace.History, OnlinePlace.Recent,
+        OnlinePlace.LibraryPlaylists, OnlinePlace.LibraryAlbums, OnlinePlace.LibraryArtists,
+    )
+}
+private val MusicTab = DeskTab("Computer", listOf(Dest.Home, Dest.Music)) { it == Dest.Music }
 
 /**
- * The side display (D-112): every main place one click away, the way a desktop music app keeps its
- * library at the side. The place the paper is in is lit, like a focused row; the Wheel keeps
- * driving the main display. A short, fixed list of places, so it is a plain column, not the paper.
+ * The top bar's places (D-115), the way a computer's music service keeps them: Home, Explore and
+ * Library, and the computer's own music when Settings shows it. The place the paper is in is lit
+ * with a line beneath it; the deepest page that belongs to a place decides which.
  */
 @Composable
-internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, navigator: Navigator) {
+private fun DeskTabs(graph: AppGraph, backStack: SnapshotStateList<Dest>, navigator: Navigator) {
     val colors = PodiumTheme.colors
     val type = PodiumTheme.type
     val haptics = rememberPodiumHaptics()
-    val onlineStatus by graph.online.status.collectAsStateWithLifecycle()
-    val snapshot by graph.playbackController.snapshot.collectAsStateWithLifecycle()
-    // The computer's own music (Cover Flow, Albums...) only when Settings asks for it (owner, 2026-11-30).
+    val status by graph.online.status.collectAsStateWithLifecycle()
     val showLocal = app.podium.feature.settings.LocalDeskSettings.current?.localMusic ?: true
-    val places = buildList {
-        add(HomePlace)
-        if (showLocal) addAll(LibraryPlaces)
-        if (onlineStatus != null) addAll(OnlinePlaces)
-        add(SettingsPlace)
+    val tabs = buildList {
+        if (status != null) {
+            add(HomeTab)
+            if (status?.canExplore == true && status?.canBrowse == true) add(ExploreTab)
+            add(LibraryTab)
+        }
+        if (showLocal || status == null) add(MusicTab)
     }
-    // The deepest place the paper has passed through.
-    val current = places.filter { backStack.size >= it.path.size && it.path.indices.all { i -> backStack[i] == it.path[i] } }
-        // Home is lit only on Home itself, not everywhere below it.
-        .filter { it != HomePlace || backStack.size == 1 }
-        .maxByOrNull { it.path.size }
-    val onNowPlaying = backStack.last() == Dest.NowPlaying || backStack.last() == Dest.Lyrics || backStack.last() == Dest.UpNext
-
-    @Composable
-    fun Place(label: String, lit: Boolean, onClick: () -> Unit) {
-        // Glass marks the place with a soft wash (its lens); the matte displays light the text (D-29).
-        val glass = colors.style == DisplayStyle.GLASS
-        val wash = if (lit && glass) Modifier.background(colors.labelPrimary.copy(alpha = 0.08f), ContinuousShape(PlaceCorner)) else Modifier
-        val color = when {
-            lit -> colors.labelPrimary
-            glass -> colors.labelPrimary.copy(alpha = 0.78f)
-            else -> colors.labelSecondary
+    val lit = backStack.reversed().firstNotNullOfOrNull { dest -> tabs.firstOrNull { it.holds(dest) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        tabs.forEach { tab ->
+            val on = tab == lit
+            Column(
+                Modifier
+                    .focusProperties { canFocus = false }
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                        haptics.navigate(forward = true)
+                        navigator.jumpTo(tab.path)
+                    }
+                    .padding(horizontal = Spacing.m),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PodiumText(tab.label, illuminated(if (on) type.rowFocused else type.row, on), if (on) colors.labelPrimary else colors.labelSecondary)
+                androidx.compose.foundation.layout.Spacer(Modifier.height(Spacing.xs))
+                Box(Modifier.width(28.dp).height(2.dp).background(if (on) colors.labelPrimary else Color.Transparent, ContinuousShape.Capsule))
+            }
         }
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.m)
-                .then(wash)
-                // Never takes the keyboard's focus: Enter and Space belong to the Wheel.
-                .focusProperties { canFocus = false }
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    haptics.navigate(forward = true)
-                    onClick()
-                }
-                .heightIn(min = PlaceHeight)
-                .padding(horizontal = Spacing.m),
-            contentAlignment = Alignment.CenterStart,
-        ) {
-            PodiumText(label, illuminated(if (lit) type.rowFocused else type.row, lit), color)
-        }
-    }
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.m)) {
-        Place(HomePlace.label, !onNowPlaying && current == HomePlace) { navigator.jumpTo(HomePlace.path) }
-        if (snapshot.isActive) Place("Now Playing", onNowPlaying) { navigator.showNowPlaying() }
-        if (showLocal) {
-            SectionHeader("Music")
-            LibraryPlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
-        }
-        if (onlineStatus != null) {
-            SectionHeader("Online")
-            OnlinePlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
-        }
-        SectionHeader("Podium")
-        Place(SettingsPlace.label, !onNowPlaying && current == SettingsPlace) { navigator.jumpTo(SettingsPlace.path) }
     }
 }
 
@@ -226,6 +183,7 @@ internal fun BoxScope.DeskNowPlaying(graph: AppGraph, snapshot: PlaybackSnapshot
 @Composable
 internal fun DeskTopBar(
     graph: AppGraph,
+    backStack: SnapshotStateList<Dest>,
     navigator: Navigator,
     requests: SearchRequests,
     actions: (@Composable RowScope.() -> Unit)?,
@@ -249,8 +207,12 @@ internal fun DeskTopBar(
         shownOnline = activeOnline
         if (was != null && activeOnline != null && was != activeOnline) {
             text = ""
-            navigator.jumpTo(listOf(Dest.Home, Dest.Online(OnlinePlace.Menu)))
+            navigator.jumpTo(OnlineHomePath)
         }
+    }
+    // The desk opens on the online service's Home (D-115), not on Podium's menu.
+    LaunchedEffect(onlineStatus != null) {
+        if (onlineStatus != null && backStack.size == 1 && backStack.first() == Dest.Home) navigator.jumpTo(OnlineHomePath)
     }
     Box(Modifier.fillMaxSize()) {
         Row(
@@ -260,6 +222,8 @@ internal fun DeskTopBar(
         ) {
             leading?.invoke(this)
             DeskIconButton(PodiumSymbol.ChevronLeft, "Back", onClick = { navigator.pop() })
+            androidx.compose.foundation.layout.Spacer(Modifier.width(Spacing.s))
+            DeskTabs(graph, backStack, navigator)
         }
         if (onlineStatus != null) {
             val shape = ContinuousShape.Capsule
@@ -276,8 +240,9 @@ internal fun DeskTopBar(
                 textStyle = type.body.copy(color = colors.labelPrimary),
                 cursorBrush = SolidColor(colors.labelPrimary),
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .width(440.dp)
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 56.dp)
+                    .width(380.dp)
                     .height(38.dp)
                     // Esc leaves the field (the Wheel's MENU is the next Esc).
                     .onPreviewKeyEvent { event ->
@@ -307,13 +272,13 @@ internal fun DeskTopBar(
                 },
             )
         }
-        if (actions != null) {
-            Row(
-                Modifier.align(Alignment.CenterEnd),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
+        Row(
+            Modifier.align(Alignment.CenterEnd),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions?.invoke(this)
+            DeskIconButton(PodiumSymbol.Settings, "Settings", onClick = { navigator.jumpTo(listOf(Dest.Home, Dest.Settings)) })
         }
     }
 }

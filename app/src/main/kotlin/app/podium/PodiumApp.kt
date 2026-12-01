@@ -747,10 +747,9 @@ fun PodiumApp(
                         // The wide Podium on a computer (D-112): the places beside the paper, no Wheel.
                         DeskLayout(
                             modifier = Modifier.fillMaxSize(),
-                            sidebar = { DeskDisplay(on = power == Power.ON) { DeskSidebar(graph, backStack, navigator) } },
                             screen = screenContent,
                             nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskNowPlaying(graph, snapshot, navigator, atmosphere) } },
-                            topBar = { DeskTopBar(graph, navigator, searchRequests, deskActions, deskAccount) },
+                            topBar = { DeskTopBar(graph, backStack, navigator, searchRequests, deskActions, deskAccount) },
                             controls = { DeskControls(graph, snapshot, navigator) },
                         )
                     } else {
@@ -850,8 +849,8 @@ private fun ScreenOs(
         // The mini player sits the edge margin above the display's bottom, with the same margin
         // above it to the content (D-103).
         val miniBlock = when {
-            // The desk's volume and keys sit at the display's foot (D-112): the paper keeps clear of them.
-            LocalDeviceForm.current == DeviceForm.DESK -> app.podium.core.designsystem.shell.DeskControlsHeight + Spacing.edge * 2
+            // The desk's player bar is its own strip under the display (D-115): only the edge margin.
+            LocalDeviceForm.current == DeviceForm.DESK -> Spacing.edge
             miniPlayerVisible -> Spacing.miniPlayer + Spacing.edge * 2
             else -> Spacing.edge
         }

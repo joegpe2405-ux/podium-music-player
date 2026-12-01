@@ -2267,3 +2267,23 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
 - **Basis:** `UNOFFICIAL_API`. Content is attributed to SoundCloud; no downloads.
 - **Not verified:** SoundCloud isn't reachable from the build machine; checked against scripted
   answers only. The owner tests it on Windows.
+
+### D-115 · The desk reads like a computer's music service
+- **Context:** the owner (2026-12-01) asked for the desk's menu and home in the style of a music
+  service on the web (a SoundCloud screenshot as the example: places along the top, a home of large
+  covers, history at the side), keeping the lists (playlists, songs) as they are. The style only:
+  no service's marks or names are copied.
+- **Decision (desk only; the handheld is unchanged):**
+  - **The top bar holds the places:** Home, Explore (when the service offers genres) and Library
+    beside the account and the service switcher, then the search and Settings at the right; the
+    place the paper is in is lit with a line beneath it. "Computer" (the computer's own music) shows
+    when Settings ▸ Computer music in sidebar is on. The side display is gone.
+  - **The player bar** runs under the main display: the playing song at its left, the volume, the
+    heart and Go to album at its right. The main display takes the whole width.
+  - **Home** (`OnlineDeskHome`) is the online service's: your likes as a banner, up to four of your
+    playlists as tiles, each of the service's shelves as a row of large covers (songs play from the
+    one chosen; playlists, albums and artists open), and your listening history in a column at the
+    right. The desk opens there, and switching services returns there.
+  - Everything below Home (Library, a playlist, an album, search results) keeps the paper.
+- **Verified:** on a 1280×720 virtual display with scripted shelves: the tabs, the card rows and the
+  player bar. Real services weren't reachable from the build machine.

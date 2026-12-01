@@ -53,40 +53,28 @@ enum class DeviceForm { HANDHELD, DESK }
 val LocalDeviceForm = staticCompositionLocalOf { DeviceForm.HANDHELD }
 
 /**
- * The desk arrangement (D-112), laid out like a computer's music player: two displays side by side,
- * a narrow one for the places ([sidebar]) with the playing song ([nowPlaying]) on its own strip
- * beneath it, and the main one ([screen]), which holds the same paper as the handheld, with the
- * volume and the song's keys ([controls]) at its lower right. No Wheel on the desk (owner,
- * 2026-11-30): the mouse and the keyboard do what it did. Each display is a [VirtualScreen] in the
- * chosen theme; the body keeps the chosen finish.
+ * The desk arrangement (D-112, D-115), laid out like a computer's music service: the places and the
+ * search along the top ([topBar], where the window's title bar was), the main display ([screen])
+ * across the whole width with the same paper as the handheld, and a player bar beneath it with the
+ * playing song ([nowPlaying]) at its left and the volume and the song's keys ([controls]) at its
+ * right. No Wheel on the desk (owner, 2026-11-30): the mouse and the keyboard do what it did.
  */
 @Composable
 fun DeskLayout(
     modifier: Modifier = Modifier,
-    sidebar: @Composable BoxScope.() -> Unit,
     screen: @Composable BoxScope.() -> Unit,
     nowPlaying: @Composable BoxScope.() -> Unit,
-    /** Along the top, where the window's title bar was: the search, the window's own keys. */
     topBar: @Composable () -> Unit = {},
-    /** At the main display's lower right, over its paper: the volume and the song's own keys. */
     controls: @Composable () -> Unit = {},
 ) {
     BoxWithConstraints(modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l)) {
-        val sidebarWidth = (maxWidth * 0.2f).coerceIn(220.dp, 300.dp)
+        val songWidth = (maxWidth * 0.32f).coerceIn(300.dp, 460.dp)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             Box(Modifier.fillMaxWidth().height(DeskTopBarHeight), contentAlignment = Alignment.Center) { topBar() }
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Column(Modifier.width(sidebarWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    VirtualScreen(Modifier.weight(1f).fillMaxWidth(), content = sidebar)
-                    VirtualScreen(
-                        Modifier.fillMaxWidth().height(Spacing.miniPlayer + Spacing.edge * 2 + BezelWidth * 2),
-                        content = nowPlaying,
-                    )
-                }
-                VirtualScreen(Modifier.weight(1f).fillMaxHeight()) {
-                    screen()
-                    Box(Modifier.align(Alignment.BottomEnd).padding(Spacing.edge)) { controls() }
-                }
+            VirtualScreen(Modifier.weight(1f).fillMaxWidth(), content = screen)
+            VirtualScreen(Modifier.fillMaxWidth().height(Spacing.miniPlayer + Spacing.edge * 2 + BezelWidth * 2)) {
+                Box(Modifier.width(songWidth).fillMaxHeight()) { nowPlaying() }
+                Box(Modifier.align(Alignment.CenterEnd).padding(horizontal = Spacing.edge)) { controls() }
             }
         }
     }
