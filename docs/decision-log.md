@@ -2296,3 +2296,17 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   - Everything below Home (Library, a playlist, an album, search results) keeps the paper.
 - **Verified:** on a 1280×720 virtual display with scripted shelves: the tabs, the card rows and the
   player bar. Real services weren't reachable from the build machine.
+
+### D-116 · Karaoke lyrics, and Now Playing in two halves on the desk
+- **Context:** the owner (2026-12-01) finds one large line hard to read along with, and asked for a
+  karaoke mode for every song, keeping the one-line lyrics as the default; and, on the desk, the
+  song moved right and the lyrics given their own half.
+- **Decision:**
+  - **Karaoke** is a third lyrics theme (Settings ▸ Appearance ▸ Lyrics theme): the line being sung
+    in the middle, its words lit as they're sung (the same word timing as Classic), the line before
+    above it, and the next three beneath, fading with distance; a new line slides up. It keeps
+    Classic's paper (Lyrics background applies) but doesn't turn it with every line, and the orb
+    still takes the instrumental gaps. Classic stays the default.
+  - **On the desk**, wide Now Playing is two halves: the song's column centred in the left one, the
+    lyrics in the right one.
+- **Not verified on screen:** lyrics need the network (LRCLIB), which the build machine doesn't have.
