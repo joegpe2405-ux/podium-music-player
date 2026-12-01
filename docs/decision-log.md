@@ -2312,7 +2312,7 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
 - **Not verified on screen:** lyrics need the network (LRCLIB), which the build machine doesn't have.
 
 ### D-117 · The Windows build is called pluggereproducer.yy
-- **Context:** the owner (2026-12-01) named his Windows build "pluggereproducer.yy".
+- **Context:** the owner (2026-12-01) named their Windows build "pluggereproducer.yy".
 - **Decision:** the window's title, the installer's product name, its description, the Start menu
   group and the desktop shortcut say "pluggereproducer.yy"; the CI artifact is
   `pluggereproducer-Windows-msi`. Everything that would cost the listener their data stays: the
@@ -2321,3 +2321,15 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   and says so: the installer's description names Podium and GPL-3.0, the licence shipped is
   Podium's, and the original author's credits and third-party notices are unchanged. The Android
   app keeps its name.
+- **Later (same day):** the boot spells the name too. The desktop build's outliner sets the
+  wordmark from the app (`DesktopWordmark`, measured rather than a fixed em width); its first
+  letter sits in the lens and the camera dives through its first "o". Android's boot still says
+  PODIUM.
+
+### D-118 · Smooth motion on Windows
+- **Context:** the owner found the Windows build's animations uneven.
+- **Decision:** the desktop stand-in's `Bitmap.asImageBitmap()` copied every pixel on each call,
+  and the UI calls it while composing (covers, the atmosphere): it now keeps the drawn copy until
+  the pixels change, premultiplied once. The artwork loader makes the drawn copy on the IO thread.
+  The boot's clock starts after its first frames have drawn (building the mark no longer skips the
+  opening). The JVM runs G1 with an 8 ms pause target so collections don't drop frames.

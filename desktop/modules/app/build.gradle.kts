@@ -65,17 +65,17 @@ compose.desktop {
         mainClass = "app.podium.desktop.MainKt"
         // The JDK's HttpURLConnection drops an "Origin" header unless told not to, and YouTube Music only
         // takes a signed-in request that names its origin: without this every sign-in is refused.
-        jvmArgs += listOf("-Xmx768m", "-Dfile.encoding=UTF-8", "-Dsun.net.http.allowRestrictedHeaders=true")
+        jvmArgs += listOf("-Xmx768m", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=8", "-Dfile.encoding=UTF-8", "-Dsun.net.http.allowRestrictedHeaders=true")
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             // resources/windows/vlc: libVLC, put there by CI (see .github/workflows/desktop-windows.yml).
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             // GraalJS and SQLite need modules jlink can't see from the bytecode; take the whole JDK.
             includeAllModules = true
-            // The owner's name for his build (D-117). The data folder stays %APPDATA%\\Podium and the
+            // The owner's name for this build (D-117). The data folder stays %APPDATA%\\Podium and the
             // upgrade code stays the same, so it installs over Podium and keeps its sign-ins and settings.
             packageName = "pluggereproducer.yy"
-            packageVersion = "0.1.19"
+            packageVersion = "0.1.20"
             description = "pluggereproducer.yy: YouTube Music, Spotify y SoundCloud en una app (basado en Podium, GPL-3.0)"
             vendor = "Podium"
             licenseFile.set(rootDir.resolve("../LICENSE"))

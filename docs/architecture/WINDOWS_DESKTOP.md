@@ -1,7 +1,7 @@
 # Podium for Windows (D-111)
 
 The owner's Windows build is named **pluggereproducer.yy** (D-117): the window, the installer and
-the Start menu use that name; the data folder stays `%APPDATA%\Podium`. It is Podium (GPL-3.0).
+the Start menu and the boot animation use that name; the data folder stays `%APPDATA%\Podium`. It is Podium (GPL-3.0).
 
 The same Podium — the device, the Wheel, every screen — as a native Windows app, built with
 **Compose Multiplatform for desktop** from the Android code. Nothing is rewritten for the PC: the
