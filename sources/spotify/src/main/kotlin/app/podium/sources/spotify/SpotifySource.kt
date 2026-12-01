@@ -491,6 +491,8 @@ class SpotifySource(
             if (purpose != Purpose.PREFETCH && premium() == false) return FacetResolution.Failed(HealthOutcome.POLICY_DISABLED, PREMIUM_ONLY)
             val player = streams?.takeIf { it.installed } ?: return FacetResolution.Miss(MissReason.SOURCE_UNAVAILABLE)
             if (track.availability is app.podium.core.model.Availability.Unavailable) return FacetResolution.Miss(MissReason.NOT_STREAMABLE)
+            // The player must be connected first; if not, say why and what to do, once.
+            if (purpose != Purpose.PREFETCH) player.problem(api)?.let { return FacetResolution.Failed(HealthOutcome.POLICY_DISABLED, it) }
             val media = player.media(track, api, prefetch = purpose == Purpose.PREFETCH)
                 ?: return FacetResolution.Failed(HealthOutcome.SERVER_ERROR, "Spotify's player didn't start")
             return FacetResolution.Resolved(PlaybackTarget.DirectStream(track.id, media))

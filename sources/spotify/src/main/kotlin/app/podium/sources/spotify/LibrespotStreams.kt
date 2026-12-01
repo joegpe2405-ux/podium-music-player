@@ -35,6 +35,12 @@ interface SpotifyStreams {
     /** Start the player now (and its one-time playback approval in the browser). */
     suspend fun prepare(api: SpotifyApi)
 
+    /**
+     * Why songs can't play right now, in words for the listener (what to do next); null when the
+     * player is connected to Spotify and ready.
+     */
+    suspend fun problem(api: SpotifyApi): String? = null
+
     /** Something Podium's own player can open for [track]; null when the player can't start. */
     suspend fun media(track: Track, api: SpotifyApi, prefetch: Boolean): PlayableMedia?
 
@@ -64,6 +70,8 @@ class LibrespotStreams(
     private val home: File,
     private val deviceName: String = "Podium",
     private val log: (String) -> Unit = {},
+    /** Within the source's own resolve time (45 s): how long a song waits for the device. */
+    private val deviceWaitMillis: Long = 30_000L,
 ) : SpotifyStreams {
 
     override val installed: Boolean get() = executable?.canExecute() == true || executable?.isFile == true
@@ -76,6 +84,7 @@ class LibrespotStreams(
     @Volatile private var api: SpotifyApi? = null
     @Volatile private var deviceId: String? = null
     @Volatile private var generation = 0L
+    @Volatile private var startedAt = 0L
 
     /** Where the PCM from librespot goes right now; null = it is thrown away (nothing is listening). */
     @Volatile private var sink: ArrayBlockingQueue<ByteArray>? = null
@@ -83,6 +92,25 @@ class LibrespotStreams(
     override suspend fun prepare(api: SpotifyApi) {
         this.api = api
         ensureRunning()
+    }
+
+    override suspend fun problem(api: SpotifyApi): String? {
+        this.api = api
+        if (!ensureRunning()) {
+            log("librespot isn't running")
+            return "Podium's Spotify player didn't start. Install Podium again, then play the song again."
+        }
+        val approved = File(home, CREDENTIALS_FILE).isFile
+        if (device(api, deviceWaitMillis) != null) return null
+        log("the Podium device didn't appear in Spotify (approved: $approved)")
+        if (approved) {
+            // Connected before, not now: start it afresh for the next try.
+            stopProcess()
+            return "Podium's Spotify player didn't connect. Play the song again; if it still doesn't play, sign out of Spotify in Podium and sign in again."
+        }
+        // Still waiting for the one-time approval. A page left unanswered for long is opened again.
+        if (System.currentTimeMillis() - startedAt > APPROVAL_PATIENCE_MS) stopProcess()
+        return "Approve Podium's Spotify player in the Spotify page that opened in your browser, then play the song again."
     }
 
     override suspend fun media(track: Track, api: SpotifyApi, prefetch: Boolean): PlayableMedia? {
@@ -144,11 +172,13 @@ class LibrespotStreams(
             return false
         }
         process = started
+        startedAt = System.currentTimeMillis()
+        log("librespot started" + if ("--enable-oauth" in command) ", waiting for the playback approval in the browser" else "")
         deviceId = null
         thread("librespot-pcm") { pump(started.inputStream) }
         thread("librespot-log") {
             started.errorStream.bufferedReader().useLines { lines ->
-                lines.forEach { line -> if ("ERROR" in line || "WARN" in line || "Authenticated" in line) log(line.take(300)) }
+                lines.forEach { line -> log(line.take(300)) }
             }
         }
         true
@@ -210,7 +240,10 @@ class LibrespotStreams(
             }
             when (val result = api.put("/me/player/play", listOf("device_id" to device), body)) {
                 is Outcome.Success -> return null
-                is Outcome.Failure -> if (result.error is PodiumError.NotFound) deviceId = null else return result.error
+                is Outcome.Failure -> {
+                    log("Spotify refused to play $key: ${result.error}")
+                    if (result.error is PodiumError.NotFound) deviceId = null else return result.error
+                }
             }
         }
         return PodiumError.NotPlayable("Spotify's player isn't connected")
@@ -399,5 +432,6 @@ class LibrespotStreams(
         private const val END_SLACK_MS = 6_000L
         private const val STALL_MS = 20_000L
         private const val FIRST_BYTES_MS = 30_000L
+        private const val APPROVAL_PATIENCE_MS = 3 * 60_000L
     }
 }

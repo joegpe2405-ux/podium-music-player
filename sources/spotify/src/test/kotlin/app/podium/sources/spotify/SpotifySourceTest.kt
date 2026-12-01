@@ -218,4 +218,27 @@ class SpotifySourceTest {
         assertEquals(SpotifySource.PREMIUM_ONLY, failed.detail)
         Unit
     }
+
+    @Test
+    fun `a player still waiting for its approval says what to do, instead of a song that can't play`() = runBlocking {
+        val dir = Files.createTempDirectory("librespot").toFile()
+        val fake = File(dir, "librespot.sh").apply {
+            writeText("#!/bin/sh\nsleep 30\n")
+            setExecutable(true)
+        }
+        val transport = Scripted { _, url -> if (url.contains("/me/player/devices")) ok("""{"devices":[]}""") else SpotifyResponse(204, ByteArray(0)) }
+        val api = SpotifyApi(transport, SpotifyAuthorizer(transport, {})).apply {
+            use("0123456789abcdef0123", SpotifyTokens("a", "r", Long.MAX_VALUE))
+        }
+        val lines = mutableListOf<String>()
+        val streams = LibrespotStreams(fake, dir, log = { lines += it }, deviceWaitMillis = 1_500)
+        try {
+            val problem = assertNotNull(streams.problem(api))
+            assertTrue(problem.startsWith("Approve Podium's Spotify player"), problem)
+            assertTrue(lines.any { "didn't appear" in it })
+        } finally {
+            streams.close()
+        }
+        Unit
+    }
 }

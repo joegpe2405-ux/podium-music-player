@@ -101,6 +101,7 @@ class AppGraph(val context: Context = Context.Desktop) {
             executable = bundledLibrespot(),
             home = java.io.File(context.filesDir, "librespot"),
             deviceName = "Podium",
+            log = spotifyLog(java.io.File(context.filesDir, "librespot/podium-spotify.log")),
         ),
         openBrowser = ::openInBrowser,
     )
@@ -276,3 +277,17 @@ private val LYRICS_USER_AGENT = "Podium/${BuildConfig.VERSION_NAME} (Windows mus
 /** A current desktop browser's user agent, which the online service's web clients expect. */
 private const val WEB_USER_AGENT =
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+/**
+ * What Spotify's player did, in a small file beside it (no songs, no tokens: librespot's own lines and
+ * Podium's steps), so a song that won't play can be explained. Kept under 512 KB.
+ */
+private fun spotifyLog(file: java.io.File): (String) -> Unit = { line ->
+    runCatching {
+        synchronized(file) {
+            file.parentFile?.mkdirs()
+            if (file.length() > 512 * 1024) file.writeText("")
+            file.appendText("${java.time.LocalDateTime.now().withNano(0)} $line\n")
+        }
+    }
+}

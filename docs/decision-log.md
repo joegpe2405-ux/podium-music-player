@@ -2241,6 +2241,11 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   Premium, a song isn't tried; Now Playing says Spotify plays songs with Premium only and stops
   instead of skipping the queue. Spotify's songs never fall back to another service
   (`SourceDescriptor.exactFallback = false`): the owner wants Spotify songs heard from Spotify only.
+  The owner then had Premium and songs still didn't play. Before a song, Podium now waits (30 s,
+  within the resolve time) for its "Podium" device to appear in Spotify; if it doesn't, Now Playing
+  says what to do (approve the player in the browser page Spotify opened, or sign in again) instead
+  of handing libVLC a stream that never starts. librespot's lines and Podium's steps go to
+  `%APPDATA%\Podium\files\librespot\podium-spotify.log` (no tokens, under 512 KB).
 - **Not verified:** Spotify isn't reachable from the build machine and the owner has no Premium, so
   sign-in and playback were checked only against a scripted Web API and a stand-in for librespot.
   A friend with Premium tests it on Windows.
