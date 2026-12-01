@@ -2310,3 +2310,14 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   - **On the desk**, wide Now Playing is two halves: the song's column centred in the left one, the
     lyrics in the right one.
 - **Not verified on screen:** lyrics need the network (LRCLIB), which the build machine doesn't have.
+
+### D-117 · The Windows build is called pluggereproducer.yy
+- **Context:** the owner (2026-12-01) named his Windows build "pluggereproducer.yy".
+- **Decision:** the window's title, the installer's product name, its description, the Start menu
+  group and the desktop shortcut say "pluggereproducer.yy"; the CI artifact is
+  `pluggereproducer-Windows-msi`. Everything that would cost the listener their data stays: the
+  installer's upgrade code (so it installs over Podium and replaces it), the data folder
+  `%APPDATA%\Podium` (sign-ins, settings, the library), the code's packages. It is Podium underneath
+  and says so: the installer's description names Podium and GPL-3.0, the licence shipped is
+  Podium's, and the original author's credits and third-party notices are unchanged. The Android
+  app keeps its name.

@@ -76,7 +76,8 @@ private fun runPodium() = application {
     val state = rememberWindowState(size = DpSize(1280.dp, 720.dp), position = WindowPosition.PlatformDefault)
     Window(
         onCloseRequest = turnOff,
-        title = "Podium",
+        // The owner's name for his build (D-117); it is still Podium underneath, and says so.
+        title = APP_NAME,
         icon = painterResource("podium-icon.png"),
         state = state,
         onKeyEvent = keys::onKey,
@@ -213,3 +214,6 @@ private class KeyWheel(private val router: InputRouter) {
         const val LONG_PRESS_MS = 500L
     }
 }
+
+/** What this build is called on Windows (D-117): the window, the installer, the Start menu. */
+const val APP_NAME = "pluggereproducer.yy"

@@ -87,7 +87,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Podium-Windows-msi
+          name: pluggereproducer-Windows-msi
           path: desktop/modules/app/build/compose/binaries/main/msi/*.msi
           if-no-files-found: error
 

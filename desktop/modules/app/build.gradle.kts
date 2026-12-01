@@ -72,9 +72,11 @@ compose.desktop {
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             // GraalJS and SQLite need modules jlink can't see from the bytecode; take the whole JDK.
             includeAllModules = true
-            packageName = "Podium"
-            packageVersion = "0.1.18"
-            description = "Podium: el reproductor de la rueda, para Windows"
+            // The owner's name for his build (D-117). The data folder stays %APPDATA%\\Podium and the
+            // upgrade code stays the same, so it installs over Podium and keeps its sign-ins and settings.
+            packageName = "pluggereproducer.yy"
+            packageVersion = "0.1.19"
+            description = "pluggereproducer.yy: YouTube Music, Spotify y SoundCloud en una app (basado en Podium, GPL-3.0)"
             vendor = "Podium"
             licenseFile.set(rootDir.resolve("../LICENSE"))
             windows {
@@ -82,7 +84,7 @@ compose.desktop {
                 shortcut = true
                 dirChooser = true
                 perUserInstall = true
-                menuGroup = "Podium"
+                menuGroup = "pluggereproducer.yy"
                 iconFile.set(project.file("icons/podium.ico"))
                 upgradeUuid = "6f1c2a52-4b7e-4c55-9a5e-3a0f2d6c8e11"
             }
