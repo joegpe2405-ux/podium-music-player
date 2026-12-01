@@ -197,4 +197,25 @@ class SpotifySourceTest {
         }
         Unit
     }
+
+    @Test
+    fun `a free account is told plainly that songs need Premium, and nothing else plays them`() = runBlocking {
+        val transport = Scripted { _, url -> if (url.endsWith("/me")) ok("""{"id":"jose","product":"free"}""") else SpotifyResponse(404, ByteArray(0)) }
+        val streams = object : SpotifyStreams {
+            override val installed = true
+            override suspend fun prepare(api: SpotifyApi) {}
+            override suspend fun media(track: app.podium.core.model.Track, api: SpotifyApi, prefetch: Boolean) = error("must not start the player")
+            override fun signOut() {}
+            override fun close() {}
+        }
+        val source = SpotifySource(signedInStore(), streams = streams, openBrowser = {}, transport = transport)
+        assertEquals(false, source.descriptor.exactFallback)
+        val track = SpotifyMapper(SpotifySource.SOURCE_ID).track(kotlinx.serialization.json.Json.parseToJsonElement(trackJson) as kotlinx.serialization.json.JsonObject)!!
+        val failed = assertIs<app.podium.sources.api.FacetResolution.Failed>(
+            source.playback.resolve(track, app.podium.sources.api.QualityRequest.Maximum, app.podium.sources.api.Purpose.PLAYBACK),
+        )
+        assertEquals(app.podium.sources.api.HealthOutcome.POLICY_DISABLED, failed.outcome)
+        assertEquals(SpotifySource.PREMIUM_ONLY, failed.detail)
+        Unit
+    }
 }

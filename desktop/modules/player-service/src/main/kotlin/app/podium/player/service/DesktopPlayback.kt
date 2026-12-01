@@ -23,6 +23,7 @@ import app.podium.player.api.QueueState
 import app.podium.player.api.QueueStore
 import app.podium.player.api.QueueView
 import app.podium.player.api.Recovery
+import app.podium.sources.api.HealthOutcome
 import app.podium.player.api.RepeatMode
 import app.podium.player.api.SleepTimer
 import app.podium.player.api.TrackCatalog
@@ -279,7 +280,7 @@ class VlcPlaybackController(private val deps: DesktopPlaybackDependencies) : Pla
 
     private fun load(item: QueueItem, startMs: Long) {
         val p = player ?: run {
-            error = PodiumError.UserActionRequired("Install VLC 3 (64-bit) so Podium can play music")
+            error = PodiumError.UserActionRequired("Install VLC 3 (64-bit) so Podium can play music.")
             return publish()
         }
         loadJob?.cancel()
@@ -293,7 +294,13 @@ class VlcPlaybackController(private val deps: DesktopPlaybackDependencies) : Pla
             val outcome = runCatching { itemResolver.resolve(item.uid) }.getOrNull()
             val target = (outcome as? ResolveOutcome.Resolved)?.selection?.target as? PlaybackTarget.DirectStream
             if (target == null) {
-                onError(PodiumError.NotPlayable("No playable copy"))
+                // A source that refuses for a reason the listener must act on (Spotify without
+                // Premium) says so, in its own words; anything else is a song that can't play.
+                val refused = outcome as? ResolveOutcome.Failed
+                onError(
+                    if (refused?.outcome == HealthOutcome.POLICY_DISABLED && refused.detail != null) PodiumError.UserActionRequired(refused.detail!!)
+                    else PodiumError.NotPlayable("No playable copy"),
+                )
                 return@launch
             }
             loadedUrl?.let(proxy::release)
@@ -349,7 +356,8 @@ class VlcPlaybackController(private val deps: DesktopPlaybackDependencies) : Pla
     /** As on Android: a song that can't play is skipped after a moment; three in a row stop. */
     private fun onError(problem: PodiumError) {
         consecutiveErrors++
-        if (consecutiveErrors >= 3 || queueManager.state.value.upNext.isEmpty()) {
+        // Something only the listener can fix stops here: every next song would fail the same way.
+        if (problem is PodiumError.UserActionRequired || consecutiveErrors >= 3 || queueManager.state.value.upNext.isEmpty()) {
             error = problem
             recovery = null
             intent = PlayIntent.PAUSE

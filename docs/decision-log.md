@@ -2236,6 +2236,11 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
   owner chose this knowing it; the risk is to the listener's own account. Spotify's marks aren't
   used in Podium's name; its content is attributed. Identity rules are unchanged: a Spotify song
   falls back to another service only at matcher tier EXACT (ISRCs help), never mid-track.
+- **Later (2026-12-01):** the owner signed in with a free account (sign-in and the library work) and
+  every song failed and was skipped. Podium now reads the account's `product` from `/me`: without
+  Premium, a song isn't tried; Now Playing says Spotify plays songs with Premium only and stops
+  instead of skipping the queue. Spotify's songs never fall back to another service
+  (`SourceDescriptor.exactFallback = false`): the owner wants Spotify songs heard from Spotify only.
 - **Not verified:** Spotify isn't reachable from the build machine and the owner has no Premium, so
   sign-in and playback were checked only against a scripted Web API and a stand-in for librespot.
   A friend with Premium tests it on Windows.

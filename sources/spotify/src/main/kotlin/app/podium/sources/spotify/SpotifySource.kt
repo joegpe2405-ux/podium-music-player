@@ -97,6 +97,8 @@ class SpotifySource(
         attribution = Attribution("Content from Spotify", linkUrl = "https://open.spotify.com"),
         termsUrl = "https://www.spotify.com/legal/end-user-agreement/",
         environment = MusicEnvironment.ONLINE,
+        // The owner wants Spotify songs heard from Spotify only, never from YouTube Music (D-113).
+        exactFallback = false,
     )
 
     private val _auth = MutableStateFlow<AuthState>(restore())
@@ -204,8 +206,9 @@ class SpotifySource(
                             KEY_EXPIRES to result.tokens.expiresAtMillis.toString(),
                             KEY_NAME to name,
                             KEY_ACCOUNT to account,
-                        ),
+                        ) + listOfNotNull(profile.str("product")?.let { KEY_PRODUCT to it }),
                     )
+                    product = profile.str("product")
                     setAuth(AuthState.SignedIn(name, account))
                     // The player asks for its own approval (playback only), like spotifast's second step.
                     streams?.prepare(api)
@@ -215,6 +218,7 @@ class SpotifySource(
         }
 
         override suspend fun signOut() {
+            product = null
             api.forget()
             credentials.delete(id)
             streams?.signOut()
@@ -482,6 +486,9 @@ class SpotifySource(
             if (track.source.sourceId != id) return FacetResolution.Miss(MissReason.NOT_FOUND)
             if (purpose == Purpose.DOWNLOAD) return FacetResolution.Miss(MissReason.NOT_PERMITTED)
             if (!api.signedIn) return FacetResolution.Failed(HealthOutcome.AUTH_FAILURE, "Sign in to Spotify")
+            // Spotify lets only Premium accounts play outside its own app: say so once, plainly,
+            // instead of trying (and skipping) every song.
+            if (purpose != Purpose.PREFETCH && premium() == false) return FacetResolution.Failed(HealthOutcome.POLICY_DISABLED, PREMIUM_ONLY)
             val player = streams?.takeIf { it.installed } ?: return FacetResolution.Miss(MissReason.SOURCE_UNAVAILABLE)
             if (track.availability is app.podium.core.model.Availability.Unavailable) return FacetResolution.Miss(MissReason.NOT_STREAMABLE)
             val media = player.media(track, api, prefetch = purpose == Purpose.PREFETCH)
@@ -490,8 +497,23 @@ class SpotifySource(
         }
     }
 
+    /** Whether the signed-in account has Premium (Spotify's `product`); null while unknown. Asked once. */
+    @Volatile private var product: String? = credentials.read(id)?.get(KEY_PRODUCT)
+
+    private suspend fun premium(): Boolean? {
+        val known = product ?: (api.get("/me") as? Outcome.Success)?.value?.str("product")?.also { found ->
+            product = found
+            credentials.read(id)?.let { credentials.write(id, it + (KEY_PRODUCT to found)) }
+        }
+        return known?.let { it == "premium" }
+    }
+
     companion object {
         val SOURCE_ID = SourceId("spotify")
+
+        /** What the listener sees when a song can't play because the account isn't Premium. */
+        const val PREMIUM_ONLY = "Spotify only lets Premium accounts play songs outside its own app. You can still browse your Spotify music here."
+        private const val KEY_PRODUCT = "product"
 
         const val KEY_CLIENT = "client-id"
         private const val KEY_REFRESH = "refresh"
