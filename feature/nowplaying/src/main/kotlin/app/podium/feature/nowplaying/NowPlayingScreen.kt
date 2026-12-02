@@ -567,12 +567,14 @@ private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composa
     // Air above and below the column, as much as at its sides would be on a square: never against
     // the display's foot (owner, 2026-12-02).
     val room = height - VerticalAir * 2
-    val column = minOf(songPart / Phi, room / Phi).coerceAtLeast(minOf(MinColumn, songPart))
-    val columnHeight = minOf(room, column * Phi)
+    // Fuller (owner, 2026-12-02: "más grande, que no se vea tanto vacío"): the column takes most of
+    // its part, as tall as the display allows, with the air kept around it.
+    val column = minOf(songPart * ColumnShare, room / ColumnAspect).coerceAtLeast(minOf(MinColumn, songPart))
+    val columnHeight = minOf(room, column * ColumnAspect)
     // The column is laid out as a phone's is, then scaled up as a whole, so the title, the keys and
     // the notes keep the same proportions to the cover they have on the phone instead of shrinking
     // beside a large cover (owner, 2026-11-30). As far as the height allows too.
-    val scale = minOf(column / PhoneColumn, columnHeight / PhoneHeight).coerceIn(1f, 1.6f)
+    val scale = minOf(column / PhoneColumn, columnHeight / PhoneHeight).coerceIn(1f, 2.2f)
     val density = LocalDensity.current
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.width(songPart).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -589,6 +591,12 @@ private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composa
 
 /** The golden ratio. */
 private const val Phi = 1.618034f
+
+/** How much of the song's part its column fills. */
+private const val ColumnShare = 0.84f
+
+/** The column's height to its width: a phone's composition, slightly taller than square. */
+private const val ColumnAspect = 1.38f
 
 /** The song's column is never narrower than this, golden or not: the transport needs the room. */
 private val MinColumn = 360.dp

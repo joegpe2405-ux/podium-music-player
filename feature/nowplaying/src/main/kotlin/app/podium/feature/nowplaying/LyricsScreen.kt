@@ -513,4 +513,4 @@ private fun waitText(ms: Long): String {
 private const val RETRY_SLACK_MS = 500L
 
 /** Beside the song (D-112) the words stay in proportion with the title and the cover, not a wall of type. */
-private val PaneLyricMax = 46.dp
+private val PaneLyricMax = 58.dp
