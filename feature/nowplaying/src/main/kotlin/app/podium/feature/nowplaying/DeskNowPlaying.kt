@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,13 +33,20 @@ internal fun DeskPortrait(p: NowPlayingParts, cover: Dp) {
     val density = LocalDensity.current
     fun sp(of: Float) = with(density) { (cover * of).toSp() }
     val key = cover * 0.13f
-    val glyph = cover * 0.07f
+    val glyph = cover * 0.06f
+    val small = cover * 0.1f
+
+    // Every key wears the display's material, as the rest of Now Playing does (owner, 2026-12-02).
+    @Composable
+    fun Housed(diameter: Dp, content: @Composable () -> Unit) {
+        Box(Modifier.size(diameter).keyHousing(CircleShape, pressed = { false }), contentAlignment = Alignment.Center) { content() }
+    }
 
     @Composable
-    fun Toggle(action: Action) {
+    fun Toggle(action: Action, diameter: Dp = key) = Housed(diameter) {
         val (symbol, label, on) = actionLook(p, action)
         ControlButton(
-            symbol, label, iconSize = glyph, width = key,
+            symbol, label, iconSize = glyph, width = diameter,
             onClick = {
                 p.touched()
                 p.perform(action)
@@ -57,24 +65,30 @@ internal fun DeskPortrait(p: NowPlayingParts, cover: Dp) {
                 val detail = listOfNotNull(p.item.artistDisplay.takeIf { it.isNotBlank() }, p.item.albumTitle?.takeIf { it.isNotBlank() }).joinToString(" — ")
                 if (detail.isNotEmpty()) PodiumText(detail, type.nowPlayingSubtitle, colors.labelSecondary, fontSize = sp(0.045f))
             }
-            Toggle(Action.Favorite)
-            Toggle(Action.Queue)
-            Toggle(Action.More)
+            Row(horizontalArrangement = Arrangement.spacedBy(cover * 0.02f)) {
+                Toggle(Action.Favorite, small)
+                Toggle(Action.Queue, small)
+                Toggle(Action.More, small)
+            }
         }
         Spacer(Modifier.height(cover * 0.02f))
         NowPlayingProgress(p)
         Spacer(Modifier.height(cover * 0.03f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Toggle(Action.Shuffle)
-            ControlButton(PodiumSymbol.Previous, "Previous track", iconSize = glyph * 1.3f, width = key * 1.2f, onClick = {
-                p.touched()
-                p.controller.previous()
-            })
+            Housed(key * 1.25f) {
+                ControlButton(PodiumSymbol.Previous, "Previous track", iconSize = glyph * 1.3f, width = key * 1.25f, onClick = {
+                    p.touched()
+                    p.controller.previous()
+                })
+            }
             OrbKey(p, cover * 0.2f)
-            ControlButton(PodiumSymbol.Next, "Next track", iconSize = glyph * 1.3f, width = key * 1.2f, onClick = {
-                p.touched()
-                p.controller.next()
-            })
+            Housed(key * 1.25f) {
+                ControlButton(PodiumSymbol.Next, "Next track", iconSize = glyph * 1.3f, width = key * 1.25f, onClick = {
+                    p.touched()
+                    p.controller.next()
+                })
+            }
             Toggle(Action.Repeat)
         }
     }
