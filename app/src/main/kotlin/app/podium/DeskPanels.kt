@@ -60,6 +60,8 @@ import app.podium.core.designsystem.component.illuminated
 import app.podium.core.designsystem.component.MiniPlayer
 import app.podium.core.designsystem.component.SectionHeader
 import app.podium.core.designsystem.glass.GlassHost
+import app.podium.core.designsystem.glass.glass
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import app.podium.core.designsystem.theme.Atmosphere
 import app.podium.core.designsystem.theme.AtmosphereBackground
 import app.podium.core.designsystem.theme.DisplayStyle
@@ -354,8 +356,11 @@ internal fun BoxScope.DeskPlayerBar(graph: AppGraph, snapshot: PlaybackSnapshot,
     val liked = item != null && item.trackId in favorites
     val playing = snapshot.intent == PlayIntent.PLAY
     val onNowPlaying = backStack.lastOrNull() == Dest.NowPlaying
+    // The cover sits as far from the bar's left edge as from its top and bottom, its corners
+    // concentric with the bar's (owner, 2026-12-02: "que quede bien con los bordes redondeados").
+    val inset = (app.podium.core.designsystem.shell.DeskBarHeight - BarBezel * 2 - BarArt) / 2
     Row(
-        Modifier.matchParentSize().padding(horizontal = Spacing.l),
+        Modifier.matchParentSize().padding(start = inset, end = Spacing.l),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The song.
@@ -370,7 +375,7 @@ internal fun BoxScope.DeskPlayerBar(graph: AppGraph, snapshot: PlaybackSnapshot,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (item != null) {
-                app.podium.core.designsystem.artwork.ArtworkImage(item.artworkUri, BarArt, fallbackText = item.albumTitle ?: item.title)
+                app.podium.core.designsystem.artwork.ArtworkImage(item.artworkUri, BarArt, fallbackText = item.albumTitle ?: item.title, corner = app.podium.core.designsystem.shell.ScreenCorner - inset)
                 Column(Modifier.padding(start = Spacing.m)) {
                     PodiumText(item.title, type.rowFocused, colors.labelPrimary)
                     PodiumText(item.artistDisplay, type.rowSecondary, colors.labelSecondary)
@@ -381,26 +386,17 @@ internal fun BoxScope.DeskPlayerBar(graph: AppGraph, snapshot: PlaybackSnapshot,
         }
         // The transport over the seek bar.
         Column(Modifier.weight(1.3f), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
                 val shuffle = snapshot.shuffleEnabled
                 BarKey(if (shuffle) PodiumSymbol.ShuffleOn else PodiumSymbol.Shuffle, "Shuffle", on = shuffle, enabled = item != null && snapshot.controls.shuffle) {
                     controller.setShuffle(!shuffle)
                 }
-                BarKey(PodiumSymbol.Previous, "Previous track", enabled = item != null && snapshot.controls.previous, size = 22.dp) { controller.previous() }
-                Box(
-                    Modifier
-                        .size(BarPlay)
-                        .background(colors.labelPrimary, androidx.compose.foundation.shape.CircleShape)
-                        .focusProperties { canFocus = false }
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = item != null) {
-                            haptics.press()
-                            controller.togglePlayPause()
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Symbol(if (playing) PodiumSymbol.Pause else PodiumSymbol.Play, colors.canvas, size = 20.dp, weight = 700, filled = true)
+                BarKey(PodiumSymbol.Previous, "Previous track", enabled = item != null && snapshot.controls.previous, size = 22.dp, diameter = BarSkip) { controller.previous() }
+                BarKey(if (playing) PodiumSymbol.Pause else PodiumSymbol.Play, if (playing) "Pause" else "Play", on = true, enabled = item != null, filled = true, size = 24.dp, diameter = BarPlay) {
+                    haptics.press()
+                    controller.togglePlayPause()
                 }
-                BarKey(PodiumSymbol.Next, "Next track", enabled = item != null && snapshot.controls.next, size = 22.dp) { controller.next() }
+                BarKey(PodiumSymbol.Next, "Next track", enabled = item != null && snapshot.controls.next, size = 22.dp, diameter = BarSkip) { controller.next() }
                 val repeat = snapshot.repeatMode
                 BarKey(
                     if (repeat == app.podium.player.api.RepeatMode.ONE) PodiumSymbol.RepeatOne else PodiumSymbol.Repeat,
@@ -448,13 +444,23 @@ internal fun BoxScope.DeskPlayerBar(graph: AppGraph, snapshot: PlaybackSnapshot,
 
 /** A key on the bar: a glyph, lit while its setting is on. */
 @Composable
-private fun BarKey(symbol: PodiumSymbol, label: String, on: Boolean = false, enabled: Boolean = true, filled: Boolean = false, size: androidx.compose.ui.unit.Dp = 20.dp, onClick: () -> Unit) {
+private fun BarKey(symbol: PodiumSymbol, label: String, on: Boolean = false, enabled: Boolean = true, filled: Boolean = false, size: androidx.compose.ui.unit.Dp = 18.dp, diameter: androidx.compose.ui.unit.Dp = BarKeySize, onClick: () -> Unit) {
     val colors = PodiumTheme.colors
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
     Box(
         Modifier
-            .size(BarKeySize)
+            .size(diameter)
+            // Glass keys, as on Now Playing (owner, 2026-12-02).
+            .then(
+                if (colors.style == DisplayStyle.GLASS) {
+                    Modifier.glass(app.podium.core.designsystem.glass.GlassMaterial.Control, androidx.compose.foundation.shape.CircleShape, pressed = pressed)
+                } else {
+                    Modifier.deskPane(androidx.compose.foundation.shape.CircleShape)
+                },
+            )
             .focusProperties { canFocus = false }
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onClick)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .semantics {
                 contentDescription = label
                 role = androidx.compose.ui.semantics.Role.Button
@@ -502,9 +508,13 @@ private fun BarSeek(graph: AppGraph, snapshot: PlaybackSnapshot) {
     }
 }
 
-private val BarArt = 56.dp
-private val BarPlay = 40.dp
-private val BarKeySize = 36.dp
+private val BarArt = 68.dp
+
+/** The display's bezel, inside which the bar's content and its corners are measured. */
+private val BarBezel = 3.dp
+private val BarPlay = 52.dp
+private val BarKeySize = 40.dp
+private val BarSkip = 44.dp
 
 /** A thin bar: click or drag anywhere on it. The volume's, and the song's on the player's bar. */
 @Composable

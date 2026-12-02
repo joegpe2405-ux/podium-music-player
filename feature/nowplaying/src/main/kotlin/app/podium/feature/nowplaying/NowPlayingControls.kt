@@ -364,7 +364,7 @@ internal fun NowPlayingTransport(p: NowPlayingParts, modifier: Modifier = Modifi
 
 /** A key's housing in the display's material. The orb beside them brings its own (D-107). */
 @Composable
-internal fun Modifier.keyHousing(shape: Shape, pressed: () -> Boolean): Modifier {
+private fun Modifier.keyHousing(shape: Shape, pressed: () -> Boolean): Modifier {
     val colors = PodiumTheme.colors
     return when (colors.style) {
         DisplayStyle.TONAL -> tonalSurface(shape, SurfaceLevel.High, pressed = pressed)

@@ -125,7 +125,7 @@ fun DeskLayout(
 private val SidebarNarrowest = 220.dp
 
 /** The player's bar under the displays. */
-val DeskBarHeight = 92.dp
+val DeskBarHeight = 104.dp
 
 /** What the desk's [DeskLayout] controls take at the main display's foot; the paper keeps clear of it. */
 val DeskControlsHeight = 52.dp

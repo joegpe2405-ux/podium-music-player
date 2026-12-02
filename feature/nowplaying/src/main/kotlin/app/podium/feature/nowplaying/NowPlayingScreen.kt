@@ -563,7 +563,8 @@ private fun PortraitLayout(p: NowPlayingParts) = StackedPortrait(p)
 private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composable () -> Unit) {
     val songPart = width * 0.5f
     val room = height - VerticalAir * 2
-    val cover = minOf(songPart * 0.64f, (room - DeskPortraitExtra) / DeskPortraitRatio).coerceAtLeast(160.dp)
+    // Only the cover (the keys are on the player's bar): as large as the half allows, with air around it.
+    val cover = minOf(songPart * 0.72f, room).coerceAtLeast(160.dp)
     Row(Modifier.fillMaxSize()) {
         Box(Modifier.width(songPart).fillMaxHeight(), contentAlignment = Alignment.Center) { DeskPortrait(p, cover) }
         Box(Modifier.weight(1f).fillMaxHeight()) { side() }
