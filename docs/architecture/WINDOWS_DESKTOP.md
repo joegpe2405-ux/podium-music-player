@@ -41,11 +41,16 @@ into `*.android.kt` siblings, without changing what they do on the phone: `Theme
 
 ## The desk (D-112)
 
-On Windows Podium is built wide, 16:9 (`DeviceForm.DESK`, `DeskLayout`): a side display with the
-places, the main display with the usual paper, and a deck along the bottom with the playing song
-and the Wheel. In Glass the body wears the playing cover, blurred, under frosted displays. Dark by
-default; the top bar has the search, back, add a music folder and light/dark. `Main.kt` passes `form = DeviceForm.DESK`; the phone keeps
-the handheld form.
+On Windows Podium is built wide, 16:9 (`DeviceForm.DESK`, `DeskLayout`), laid out like a desktop
+music app (owner, 2026-12-02): a side display with the places (each with its symbol) and "Your
+library" (the listener's playlists with their covers), the main display with the usual paper, and the
+player's bar across the foot: the song at the left, the transport (glass keys) over the seek bar in
+the middle, favorite, lyrics, Up Next and the volume at the right. No Wheel on the computer. The side
+display's edge can be dragged to resize it; the width is remembered. Now Playing shows the cover
+alone on the left half and the lyrics as a list on the right, the sung line lit, a click on a timed
+line seeking there. In Glass the body wears the playing cover, blurred, under frosted displays. Dark
+by default; dark mode, adding a music folder and the computer's own music live in Settings.
+`Main.kt` passes `form = DeviceForm.DESK`; the phone keeps the handheld form.
 
 ## What's different on Windows
 
