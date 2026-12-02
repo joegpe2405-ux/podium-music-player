@@ -745,13 +745,15 @@ fun PodiumApp(
                     }
                     if (form == DeviceForm.DESK) {
                         // The wide Podium on a computer (D-112): the places beside the paper, no Wheel.
+                        val deskSettings = app.podium.feature.settings.LocalDeskSettings.current
                         DeskLayout(
                             modifier = Modifier.fillMaxSize(),
+                            sidebarWidth = deskSettings?.sidebarWidth?.takeIf { it > 0f }?.dp ?: androidx.compose.ui.unit.Dp.Unspecified,
+                            onSidebarWidth = { deskSettings?.setSidebarWidth?.invoke(it.value) },
                             sidebar = { DeskDisplay(on = power == Power.ON) { DeskSidebar(graph, backStack, navigator) } },
                             screen = screenContent,
-                            nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskNowPlaying(graph, snapshot, navigator, atmosphere) } },
+                            nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskPlayerBar(graph, snapshot, navigator, backStack) } },
                             topBar = { DeskTopBar(graph, navigator, searchRequests, deskActions, deskAccount) },
-                            controls = { DeskControls(graph, snapshot, navigator) },
                         )
                     } else {
                         DeviceLayout(
@@ -850,8 +852,8 @@ private fun ScreenOs(
         // The mini player sits the edge margin above the display's bottom, with the same margin
         // above it to the content (D-103).
         val miniBlock = when {
-            // The desk's volume and keys sit at the display's foot (D-112): the paper keeps clear of them.
-            LocalDeviceForm.current == DeviceForm.DESK -> app.podium.core.designsystem.shell.DeskControlsHeight + Spacing.edge * 2
+            // The desk plays from its own bar under the displays (D-112): the paper needs only its margin.
+            LocalDeviceForm.current == DeviceForm.DESK -> Spacing.edge
             miniPlayerVisible -> Spacing.miniPlayer + Spacing.edge * 2
             else -> Spacing.edge
         }

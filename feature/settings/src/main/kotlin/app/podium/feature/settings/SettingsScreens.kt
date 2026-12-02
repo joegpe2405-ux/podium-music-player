@@ -655,6 +655,9 @@ class DeskSettings(
     /** The computer's own music (Music: Cover Flow, Albums...) in the side display; off unless asked for. */
     val localMusic: Boolean = false,
     val toggleLocalMusic: () -> Unit = {},
+    /** The side display's width in dp, as the listener last dragged it; 0 for the default. */
+    val sidebarWidth: Float = 0f,
+    val setSidebarWidth: (Float) -> Unit = {},
 )
 
 val LocalDeskSettings = androidx.compose.runtime.compositionLocalOf<DeskSettings?> { null }

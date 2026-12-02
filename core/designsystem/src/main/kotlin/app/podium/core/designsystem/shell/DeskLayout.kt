@@ -22,6 +22,12 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -70,30 +76,59 @@ fun DeskLayout(
     topBar: @Composable () -> Unit = {},
     /** At the main display's lower right, over its paper: the volume and the song's own keys. */
     controls: @Composable () -> Unit = {},
+    /** The side display's width the listener last dragged it to; unspecified for the default. */
+    sidebarWidth: Dp = Dp.Unspecified,
+    /** Called when the listener lets go of the side display's edge, with its new width. */
+    onSidebarWidth: (Dp) -> Unit = {},
 ) {
     BoxWithConstraints(modifier.padding(start = Spacing.l, end = Spacing.l, bottom = Spacing.l)) {
-        val sidebarWidth = (maxWidth * 0.2f).coerceIn(220.dp, 300.dp)
+        // Wider by default, and the listener can drag its edge, as a desktop music app's library
+        // (owner, 2026-12-02). Never so wide the main display loses its room.
+        val widest = (maxWidth * 0.42f).coerceAtLeast(SidebarNarrowest)
+        val fallback = (maxWidth * 0.24f).coerceIn(280.dp, 380.dp)
+        var dragged by remember(sidebarWidth) { mutableStateOf(if (sidebarWidth == Dp.Unspecified) fallback else sidebarWidth) }
+        val sidebarWidth = dragged.coerceIn(SidebarNarrowest, widest)
+        val density = LocalDensity.current
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
             Box(Modifier.fillMaxWidth().height(DeskTopBarHeight), contentAlignment = Alignment.Center) { topBar() }
-            Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                Column(Modifier.width(sidebarWidth).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
-                    VirtualScreen(Modifier.weight(1f).fillMaxWidth(), content = sidebar)
-                    VirtualScreen(
-                        Modifier.fillMaxWidth().height(Spacing.miniPlayer + Spacing.edge * 2 + BezelWidth * 2),
-                        content = nowPlaying,
-                    )
-                }
+            Row(Modifier.weight(1f).fillMaxWidth()) {
+                VirtualScreen(Modifier.width(sidebarWidth).fillMaxHeight(), content = sidebar)
+                // The edge between the displays: drag it to resize the side display.
+                Box(
+                    Modifier
+                        .width(Spacing.m)
+                        .fillMaxHeight()
+                        .resizeCursor()
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = { onSidebarWidth(dragged) },
+                                onDragCancel = { onSidebarWidth(dragged) },
+                            ) { change, amount ->
+                                change.consume()
+                                dragged = (dragged.coerceIn(SidebarNarrowest, widest) + with(density) { amount.toDp() }).coerceIn(SidebarNarrowest, widest)
+                            }
+                        },
+                )
                 VirtualScreen(Modifier.weight(1f).fillMaxHeight()) {
                     screen()
                     Box(Modifier.align(Alignment.BottomEnd).padding(Spacing.edge)) { controls() }
                 }
             }
+            // The player's bar across the foot, as a desktop music app has it (owner, 2026-12-02): the
+            // song at the left, the transport and seek bar in the middle, volume and the rest at the right.
+            VirtualScreen(Modifier.fillMaxWidth().height(DeskBarHeight), content = nowPlaying)
         }
     }
 }
 
+/** The side display is never narrower than this: its places and playlists need the room. */
+private val SidebarNarrowest = 220.dp
+
+/** The player's bar under the displays. */
+val DeskBarHeight = 92.dp
+
 /** What the desk's [DeskLayout] controls take at the main display's foot; the paper keeps clear of it. */
-val DeskControlsHeight = 40.dp
+val DeskControlsHeight = 52.dp
 
 /**
  * The desk's body in the Glass finish (D-112): the playing cover, spread across the whole window and
@@ -157,11 +192,13 @@ fun DeskIconButton(
     modifier: Modifier = Modifier,
     /** Lit, for a key that is on (a song in favorites). */
     filled: Boolean = false,
+    /** The key's diameter; its symbol keeps the same proportion to it. */
+    size: Dp = 36.dp,
 ) {
     val colors = PodiumTheme.colors
     Box(
         modifier
-            .size(36.dp)
+            .size(size)
             .deskPane(androidx.compose.foundation.shape.CircleShape)
             .focusProperties { canFocus = false }
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
@@ -171,6 +208,6 @@ fun DeskIconButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        app.podium.core.designsystem.symbol.Symbol(symbol, colors.labelPrimary, size = 20.dp, weight = 500, filled = filled)
+        app.podium.core.designsystem.symbol.Symbol(symbol, colors.labelPrimary, size = size * (20f / 36f), weight = 500, filled = filled)
     }
 }

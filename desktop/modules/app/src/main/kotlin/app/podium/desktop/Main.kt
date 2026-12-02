@@ -73,6 +73,7 @@ private fun runPodium() = application {
     var dark by remember { mutableStateOf(prefs.getBoolean("dark", true)) }
     // The computer's own music in the side display (D-112): hidden until Settings shows it.
     var localMusic by remember { mutableStateOf(prefs.getBoolean("localMusic", false)) }
+    var sidebarWidth by remember { mutableStateOf(prefs.getFloat("sidebarWidth", 0f)) }
     val state = rememberWindowState(size = DpSize(1280.dp, 720.dp), position = WindowPosition.PlatformDefault)
     Window(
         onCloseRequest = turnOff,
@@ -102,6 +103,11 @@ private fun runPodium() = application {
                 toggleLocalMusic = {
                     localMusic = !localMusic
                     prefs.putBoolean("localMusic", localMusic)
+                },
+                sidebarWidth = sidebarWidth,
+                setSidebarWidth = {
+                    sidebarWidth = it
+                    prefs.putFloat("sidebarWidth", it)
                 },
             )
             androidx.compose.runtime.CompositionLocalProvider(app.podium.feature.settings.LocalDeskSettings provides deskSettings) {

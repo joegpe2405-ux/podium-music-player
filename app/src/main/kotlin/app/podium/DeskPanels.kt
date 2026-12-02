@@ -23,6 +23,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import app.podium.core.designsystem.shell.DeskIconButton
+import app.podium.core.designsystem.shell.DeskControlsHeight
 import app.podium.core.designsystem.shell.deskPane
 import app.podium.core.designsystem.symbol.PodiumSymbol
 import app.podium.core.designsystem.symbol.Symbol
@@ -44,6 +45,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,7 +89,7 @@ private val PlaceHeight = 38.dp
 /** Concentric with the display's corner, across the place's inset from its edge (D-103). */
 private val PlaceCorner = app.podium.core.designsystem.shell.ScreenCorner - Spacing.m
 
-private data class DeskPlace(val label: String, val path: List<Dest>)
+private data class DeskPlace(val label: String, val path: List<Dest>, val symbol: PodiumSymbol = PodiumSymbol.Note)
 
 private val LibraryPlaces = listOf(
     DeskPlace("Cover Flow", listOf(Dest.Home, Dest.Music, Dest.CoverFlow)),
@@ -95,20 +100,20 @@ private val LibraryPlaces = listOf(
     DeskPlace("Playlists", listOf(Dest.Home, Dest.Music, Dest.Playlists)),
 )
 
-private fun online(place: OnlinePlace) =
-    DeskPlace(place.title, listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(place)))
+private fun online(place: OnlinePlace, symbol: PodiumSymbol) =
+    DeskPlace(place.title, listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(place)), symbol)
 
 private val OnlinePlaces = listOf(
-    online(OnlinePlace.Home),
-    online(OnlinePlace.Search),
-    online(OnlinePlace.Explore),
-    online(OnlinePlace.Liked),
-    online(OnlinePlace.Playlists),
-    online(OnlinePlace.History),
+    online(OnlinePlace.Home, PodiumSymbol.Headphones),
+    online(OnlinePlace.Search, PodiumSymbol.Search),
+    online(OnlinePlace.Explore, PodiumSymbol.Sparkle),
+    online(OnlinePlace.Liked, PodiumSymbol.Favorite),
+    online(OnlinePlace.Playlists, PodiumSymbol.PlaylistPlay),
+    online(OnlinePlace.History, PodiumSymbol.Queue),
 )
 
-private val HomePlace = DeskPlace("Home", listOf(Dest.Home))
-private val SettingsPlace = DeskPlace("Settings", listOf(Dest.Home, Dest.Settings))
+private val HomePlace = DeskPlace("Home", listOf(Dest.Home), PodiumSymbol.Library)
+private val SettingsPlace = DeskPlace("Settings", listOf(Dest.Home, Dest.Settings), PodiumSymbol.Settings)
 
 /**
  * The side display (D-112): every main place one click away, the way a desktop music app keeps its
@@ -138,7 +143,7 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     val onNowPlaying = backStack.last() == Dest.NowPlaying || backStack.last() == Dest.Lyrics || backStack.last() == Dest.UpNext
 
     @Composable
-    fun Place(label: String, lit: Boolean, onClick: () -> Unit) {
+    fun Place(label: String, lit: Boolean, symbol: PodiumSymbol = PodiumSymbol.Note, onClick: () -> Unit) {
         // Glass marks the place with a soft wash (its lens); the matte displays light the text (D-29).
         val glass = colors.style == DisplayStyle.GLASS
         val wash = if (lit && glass) Modifier.background(colors.labelPrimary.copy(alpha = 0.08f), ContinuousShape(PlaceCorner)) else Modifier
@@ -162,24 +167,27 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
                 .padding(horizontal = Spacing.m),
             contentAlignment = Alignment.CenterStart,
         ) {
-            PodiumText(label, illuminated(if (lit) type.rowFocused else type.row, lit), color)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Symbol(symbol, color, size = 22.dp, weight = 500, filled = lit)
+                PodiumText(label, illuminated(if (lit) type.rowFocused else type.row, lit), color, modifier = Modifier.padding(start = Spacing.m))
+            }
         }
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.m)) {
-        Place(HomePlace.label, !onNowPlaying && current == HomePlace) { navigator.jumpTo(HomePlace.path) }
-        if (snapshot.isActive) Place("Now Playing", onNowPlaying) { navigator.showNowPlaying() }
+        Place(HomePlace.label, !onNowPlaying && current == HomePlace, HomePlace.symbol) { navigator.jumpTo(HomePlace.path) }
+        if (snapshot.isActive) Place("Now Playing", onNowPlaying, PodiumSymbol.Note) { navigator.showNowPlaying() }
         if (showLocal) {
             SectionHeader("Music")
-            LibraryPlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
+            LibraryPlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place, place.symbol) { navigator.jumpTo(place.path) } }
         }
         if (onlineStatus != null) {
             SectionHeader("Online")
-            OnlinePlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
+            OnlinePlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place, place.symbol) { navigator.jumpTo(place.path) } }
         }
         if (onlineStatus != null) DeskPlaylists(graph, backStack, navigator, onNowPlaying)
         SectionHeader("Podium")
-        Place(SettingsPlace.label, !onNowPlaying && current == SettingsPlace) { navigator.jumpTo(SettingsPlace.path) }
+        Place(SettingsPlace.label, !onNowPlaying && current == SettingsPlace, SettingsPlace.symbol) { navigator.jumpTo(SettingsPlace.path) }
     }
 }
 
@@ -228,7 +236,7 @@ private fun DeskPlaylists(graph: AppGraph, backStack: SnapshotStateList<Dest>, n
         }
     }
 
-    SectionHeader("Your playlists")
+    SectionHeader("Your library")
     account.forEach { p ->
         val place = OnlinePlace.Collection(p.id, p.title, isAlbum = false)
         val detail = listOfNotNull(p.ownerName.takeIf { it.isNotBlank() }, p.trackCount?.let { if (it == 1) "1 song" else "$it songs" }).joinToString(", ")
@@ -242,40 +250,6 @@ private fun DeskPlaylists(graph: AppGraph, backStack: SnapshotStateList<Dest>, n
 /** A playlist's cover at the side: large enough to tell them apart at a glance. */
 private val PlaylistArt = 44.dp
 
-/** The deck's strip (D-112): the playing song, as the mini player; it opens Now Playing. */
-@Composable
-internal fun BoxScope.DeskNowPlaying(graph: AppGraph, snapshot: PlaybackSnapshot, navigator: Navigator, atmosphere: Atmosphere) {
-    val colors = PodiumTheme.colors
-    val controller = graph.playbackController
-    val glass = colors.style == DisplayStyle.GLASS
-    val surface = LocalDisplaySurface.current
-    GlassHost(
-        modifier = Modifier.matchParentSize(),
-        // The strip is frosted over the blurred cover (D-112); nothing more to lay under the mini player.
-        content = {},
-        functional = {
-            val item = snapshot.item
-            if (item != null && snapshot.isActive) {
-                MiniPlayer(
-                    title = item.title,
-                    subtitle = item.artistDisplay,
-                    artworkUri = item.artworkUri,
-                    isPlaying = snapshot.intent == PlayIntent.PLAY,
-                    progress = {
-                        val duration = item.durationMs ?: 0L
-                        if (duration <= 0) 0f else (controller.positionMs().toFloat() / duration).coerceIn(0f, 1f)
-                    },
-                    onOpen = navigator::showNowPlaying,
-                    onPlayPause = controller::togglePlayPause,
-                    onNext = controller::next,
-                    modifier = Modifier.align(Alignment.Center).padding(Spacing.edge).fillMaxWidth(),
-                )
-            } else {
-                PodiumText("Nothing playing", PodiumTheme.type.footnote, colors.labelTertiary, Modifier.align(Alignment.Center))
-            }
-        },
-    )
-}
 
 /**
  * The desk's top bar (D-112), where the window's title bar was: back, the search, and the window's
@@ -364,80 +338,182 @@ internal fun DeskTopBar(
 private val OnlineSearchPath = listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(OnlinePlace.Search))
 
 /**
- * The deck's right side (D-112): the volume, the heart and the song's album, the keys a computer's
- * player keeps beside the transport. The Wheel still does all of it; these are for the mouse.
+ * The player's bar across the desk's foot (D-112, owner 2026-12-02, after a desktop music app): the
+ * song at the left (a click opens Now Playing), the transport over the seek bar in the middle, and
+ * favorite, lyrics, Up Next and the volume at the right. Everything goes through the controller.
  */
 @Composable
-internal fun DeskControls(graph: AppGraph, snapshot: PlaybackSnapshot, navigator: Navigator) {
+internal fun BoxScope.DeskPlayerBar(graph: AppGraph, snapshot: PlaybackSnapshot, navigator: Navigator, backStack: SnapshotStateList<Dest>) {
     val colors = PodiumTheme.colors
-    val item = snapshot.item
+    val type = PodiumTheme.type
     val haptics = rememberPodiumHaptics()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val controller = graph.playbackController
+    val item = snapshot.item?.takeIf { snapshot.isActive }
     val volume by graph.volume.state.collectAsStateWithLifecycle()
     val favorites by graph.favorites.favorites.collectAsStateWithLifecycle()
     val liked = item != null && item.trackId in favorites
+    val playing = snapshot.intent == PlayIntent.PLAY
+    val onNowPlaying = backStack.lastOrNull() == Dest.NowPlaying
     Row(
-        Modifier,
+        Modifier.matchParentSize().padding(horizontal = Spacing.l),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
     ) {
+        // The song.
         Row(
-            Modifier.height(36.dp).deskPane(ContinuousShape.Capsule).padding(horizontal = Spacing.m),
+            Modifier
+                .weight(1f)
+                .focusProperties { canFocus = false }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = item != null) {
+                    haptics.navigate(forward = true)
+                    navigator.showNowPlaying()
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Symbol(if (volume.fraction <= 0f) PodiumSymbol.VolumeDown else PodiumSymbol.VolumeUp, colors.labelPrimary, size = 18.dp)
-            androidx.compose.foundation.layout.Spacer(Modifier.width(Spacing.s))
-            VolumeSlider(volume.fraction, enabled = !volume.isFixed) { fraction ->
-                // One step at a time, as the Wheel turns it: a step's size is the player's to decide.
-                val target = (fraction * volume.max).roundToInt().coerceIn(0, volume.max)
-                val controller = graph.volume
-                val up = target > controller.state.value.level
-                repeat(volume.max.coerceAtMost(200)) {
-                    val level = controller.state.value.level
-                    if (if (up) level >= target else level <= target) return@VolumeSlider
-                    controller.step(if (up) 1 else -1)
-                    if (controller.state.value.level == level) return@VolumeSlider
+            if (item != null) {
+                app.podium.core.designsystem.artwork.ArtworkImage(item.artworkUri, BarArt, fallbackText = item.albumTitle ?: item.title)
+                Column(Modifier.padding(start = Spacing.m)) {
+                    PodiumText(item.title, type.rowFocused, colors.labelPrimary)
+                    PodiumText(item.artistDisplay, type.rowSecondary, colors.labelSecondary)
                 }
+            } else {
+                PodiumText("Nothing playing", type.footnote, colors.labelTertiary)
             }
         }
-        if (item != null) {
-            DeskIconButton(
-                PodiumSymbol.Favorite,
-                if (liked) "Remove from favorites" else "Add to favorites",
-                onClick = {
+        // The transport over the seek bar.
+        Column(Modifier.weight(1.3f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.l)) {
+                val shuffle = snapshot.shuffleEnabled
+                BarKey(if (shuffle) PodiumSymbol.ShuffleOn else PodiumSymbol.Shuffle, "Shuffle", on = shuffle, enabled = item != null && snapshot.controls.shuffle) {
+                    controller.setShuffle(!shuffle)
+                }
+                BarKey(PodiumSymbol.Previous, "Previous track", enabled = item != null && snapshot.controls.previous, size = 22.dp) { controller.previous() }
+                Box(
+                    Modifier
+                        .size(BarPlay)
+                        .background(colors.labelPrimary, androidx.compose.foundation.shape.CircleShape)
+                        .focusProperties { canFocus = false }
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = item != null) {
+                            haptics.press()
+                            controller.togglePlayPause()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Symbol(if (playing) PodiumSymbol.Pause else PodiumSymbol.Play, colors.canvas, size = 20.dp, weight = 700, filled = true)
+                }
+                BarKey(PodiumSymbol.Next, "Next track", enabled = item != null && snapshot.controls.next, size = 22.dp) { controller.next() }
+                val repeat = snapshot.repeatMode
+                BarKey(
+                    if (repeat == app.podium.player.api.RepeatMode.ONE) PodiumSymbol.RepeatOne else PodiumSymbol.Repeat,
+                    "Repeat",
+                    on = repeat != app.podium.player.api.RepeatMode.OFF,
+                    enabled = item != null && snapshot.controls.repeat,
+                ) {
+                    controller.setRepeat(
+                        when (repeat) {
+                            app.podium.player.api.RepeatMode.OFF -> app.podium.player.api.RepeatMode.ALL
+                            app.podium.player.api.RepeatMode.ALL -> app.podium.player.api.RepeatMode.ONE
+                            app.podium.player.api.RepeatMode.ONE -> app.podium.player.api.RepeatMode.OFF
+                        },
+                    )
+                }
+            }
+            BarSeek(graph, snapshot)
+        }
+        // Favorite, lyrics, Up Next, the volume.
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
+            if (item != null) {
+                BarKey(PodiumSymbol.Favorite, if (liked) "Remove from favorites" else "Add to favorites", on = liked, filled = liked) {
                     haptics.favorite(on = !liked)
                     graph.favorites.toggle(item.trackId)
-                },
-                filled = liked,
-            )
-            DeskIconButton(PodiumSymbol.Album, "Go to album", onClick = {
-                scope.launch {
-                    val track = graph.songPages.of(item.trackId) ?: return@launch
-                    val album = track.album
-                    val id = album?.id ?: return@launch
-                    // The album in the song's own environment (D-34).
-                    when (graph.registry.get(id.sourceId)?.descriptor?.environment) {
-                        app.podium.sources.api.MusicEnvironment.LOCAL -> navigator.push(Dest.Album(id))
-                        app.podium.sources.api.MusicEnvironment.ONLINE -> navigator.push(
-                            Dest.Online(OnlinePlace.Collection(app.podium.core.model.PlaylistId(id.value), album.title, isAlbum = true)),
-                        )
-                        null -> Unit
-                    }
                 }
-            })
+                BarKey(PodiumSymbol.Lyrics, "Lyrics", on = onNowPlaying) { if (!onNowPlaying) navigator.showNowPlaying() }
+                BarKey(PodiumSymbol.Queue, "Up Next", on = backStack.lastOrNull() == Dest.UpNext) { navigator.push(Dest.UpNext) }
+            }
+            Symbol(if (volume.fraction <= 0f) PodiumSymbol.VolumeDown else PodiumSymbol.VolumeUp, colors.labelSecondary, size = 20.dp, modifier = Modifier.padding(start = Spacing.s))
+            VolumeSlider(volume.fraction, enabled = !volume.isFixed, modifier = Modifier.width(120.dp)) { fraction ->
+                // One step at a time, as the Wheel turns it: a step's size is the player's to decide.
+                val target = (fraction * volume.max).roundToInt().coerceIn(0, volume.max)
+                val volumes = graph.volume
+                val up = target > volumes.state.value.level
+                repeat(volume.max.coerceAtMost(200)) {
+                    val level = volumes.state.value.level
+                    if (if (up) level >= target else level <= target) return@VolumeSlider
+                    volumes.step(if (up) 1 else -1)
+                    if (volumes.state.value.level == level) return@VolumeSlider
+                }
+            }
         }
     }
 }
 
-/** A short volume bar: click or drag anywhere on it. */
+/** A key on the bar: a glyph, lit while its setting is on. */
 @Composable
-private fun VolumeSlider(fraction: Float, enabled: Boolean, onChange: (Float) -> Unit) {
+private fun BarKey(symbol: PodiumSymbol, label: String, on: Boolean = false, enabled: Boolean = true, filled: Boolean = false, size: androidx.compose.ui.unit.Dp = 20.dp, onClick: () -> Unit) {
+    val colors = PodiumTheme.colors
+    Box(
+        Modifier
+            .size(BarKeySize)
+            .focusProperties { canFocus = false }
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, enabled = enabled, onClick = onClick)
+            .semantics {
+                contentDescription = label
+                role = androidx.compose.ui.semantics.Role.Button
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val tint = when {
+            !enabled -> colors.labelTertiary
+            on -> colors.labelPrimary
+            else -> colors.labelSecondary
+        }
+        Symbol(symbol, tint, size = size, weight = 600, filled = filled || symbol == PodiumSymbol.Previous || symbol == PodiumSymbol.Next)
+    }
+}
+
+/** Elapsed, the seek bar, the time left. It ticks on its own, so nothing else redraws with it. */
+@Composable
+private fun BarSeek(graph: AppGraph, snapshot: PlaybackSnapshot) {
+    val colors = PodiumTheme.colors
+    val type = PodiumTheme.type
+    val controller = graph.playbackController
+    val duration = snapshot.item?.durationMs ?: 0L
+    var position by remember { androidx.compose.runtime.mutableLongStateOf(controller.positionMs()) }
+    androidx.compose.runtime.LaunchedEffect(snapshot.status, snapshot.item?.uid) {
+        while (true) {
+            position = controller.positionMs()
+            kotlinx.coroutines.delay(500)
+        }
+    }
+    fun clock(ms: Long): String {
+        val s = (ms.coerceAtLeast(0) / 1000).toInt()
+        return "${s / 60}:${(s % 60).toString().padStart(2, '0')}"
+    }
+    Row(Modifier.fillMaxWidth().padding(top = Spacing.xs), verticalAlignment = Alignment.CenterVertically) {
+        PodiumText(clock(position), type.caption, colors.labelSecondary, modifier = Modifier.width(44.dp), textAlign = androidx.compose.ui.text.style.TextAlign.End)
+        VolumeSlider(
+            if (duration > 0) position.toFloat() / duration else 0f,
+            enabled = duration > 0 && snapshot.controls.seek,
+            modifier = Modifier.weight(1f).padding(horizontal = Spacing.s),
+        ) { fraction ->
+            position = (fraction * duration).toLong()
+            controller.seekTo(position)
+        }
+        PodiumText(if (duration > 0) clock(duration) else "", type.caption, colors.labelSecondary, modifier = Modifier.width(44.dp))
+    }
+}
+
+private val BarArt = 56.dp
+private val BarPlay = 40.dp
+private val BarKeySize = 36.dp
+
+/** A thin bar: click or drag anywhere on it. The volume's, and the song's on the player's bar. */
+@Composable
+private fun VolumeSlider(fraction: Float, enabled: Boolean, modifier: Modifier = Modifier.width(160.dp), onChange: (Float) -> Unit) {
     val colors = PodiumTheme.colors
     var width by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(1) }
     val set = androidx.compose.runtime.rememberUpdatedState(onChange)
     Box(
-        Modifier
-            .width(110.dp)
+        modifier
             .height(24.dp)
             .onSizeChanged { width = it.width.coerceAtLeast(1) }
             .then(

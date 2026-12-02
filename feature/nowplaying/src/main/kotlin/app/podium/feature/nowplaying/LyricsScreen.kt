@@ -8,6 +8,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -334,6 +335,9 @@ fun LyricsScreen(
                     quiet,
                 )
                 result == LyricsResult.Failed -> Message("Couldn't load lyrics", if (pane) "Click here to try again." else "Press Center to try again.", ink, quiet)
+                // Beside Now Playing on the computer: every line, the sung one lit, as a desktop player
+                // shows them (owner, 2026-12-02); a click on a timed line goes there.
+                pane && lines.isNotEmpty() -> PaneLyricList(lines, index, ink, quiet, onLine = (lyrics as? Lyrics.Synced)?.takeIf { snapshot.controls.seek }?.let { synced -> { i: Int -> controller.seekTo(synced.lines[i].startMs) } })
                 script != null && item != null -> {
                     // A song without words is drawn too: one instrumental composition across it.
                     val words = lyrics != Lyrics.Instrumental
@@ -451,6 +455,39 @@ private fun Lyric(text: String, color: Color, quiet: Color, shown: Int, swell: (
     }
 }
 
+/** Every line of the song, the one being sung lit and kept a third of the way down; the rest quiet. */
+@Composable
+private fun PaneLyricList(lines: List<String>, current: Int, ink: Color, quiet: Color, onLine: ((Int) -> Unit)?) {
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val density = LocalDensity.current
+    val base = PodiumTheme.type.title
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val font = (maxHeight * 0.036f).coerceIn(20.dp, 40.dp)
+        val style = remember(base, font) { base.copy(fontSize = with(density) { font.toSp() }, fontWeight = FontWeight.Bold, lineHeight = with(density) { (font * 1.25f).toSp() }, letterSpacing = 0.sp) }
+        LaunchedEffect(current) { state.animateScrollToItem(current.coerceAtLeast(0)) }
+        androidx.compose.foundation.lazy.LazyColumn(
+            state = state,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight * 0.3f, bottom = maxHeight * 0.65f, end = 32.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(font * 1.1f),
+        ) {
+            items(lines.size) { i ->
+                val lit = i == current
+                val alpha by animateFloatAsState(if (lit) 1f else 0.42f, tween(LINE_FADE_MS), label = "line")
+                androidx.compose.foundation.text.BasicText(
+                    lines[i].ifBlank { "…" },
+                    style = style.copy(color = (if (lit) ink else quiet).copy(alpha = alpha)),
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (onLine == null) Modifier else Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onLine(i) },
+                    ),
+                )
+            }
+        }
+    }
+}
+
+private const val LINE_FADE_MS = 280
+
 /** Looking for the words: the loading pinwheel in the lyric paper's own ink (D-43). */
 @Composable
 private fun Finding(ink: Color, quiet: Color) {
@@ -513,4 +550,4 @@ private fun waitText(ms: Long): String {
 private const val RETRY_SLACK_MS = 500L
 
 /** Beside the song (D-112) the words stay in proportion with the title and the cover, not a wall of type. */
-private val PaneLyricMax = 58.dp
+private val PaneLyricMax = 46.dp

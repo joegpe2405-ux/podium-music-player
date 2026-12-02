@@ -555,60 +555,23 @@ internal class NowPlayingParts(
 private fun PortraitLayout(p: NowPlayingParts) = StackedPortrait(p)
 
 /**
- * Wide displays (D-112): the same stacked composition, in a column as wide as a phone's is for this
- * height, and [side] (the lyrics) in what's left. A theme still changes only the material (D-103).
+ * Wide displays (D-112): the song on the left half, as a desktop player lays it out (owner,
+ * 2026-12-02, after Apple Music's): its column two thirds of the half, centred both ways, and [side]
+ * (the lyrics) in the other half. A theme still changes only the material (D-103).
  */
 @Composable
 private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composable () -> Unit) {
-    // Golden proportions (owner, 2026-12-02): the song takes the larger golden part of the display
-    // (1/φ) and the lyrics the smaller; inside its part the song is a golden column (its width the
-    // part's 1/φ, its height up to φ times its width), centred both ways, never against an edge.
-    val songPart = width / Phi
-    // Air above and below the column, as much as at its sides would be on a square: never against
-    // the display's foot (owner, 2026-12-02).
+    val songPart = width * 0.5f
     val room = height - VerticalAir * 2
-    // Fuller (owner, 2026-12-02: "más grande, que no se vea tanto vacío"): the column takes most of
-    // its part, as tall as the display allows, with the air kept around it.
-    val column = minOf(songPart * ColumnShare, room / ColumnAspect).coerceAtLeast(minOf(MinColumn, songPart))
-    val columnHeight = minOf(room, column * ColumnAspect)
-    // The column is laid out as a phone's is, then scaled up as a whole, so the title, the keys and
-    // the notes keep the same proportions to the cover they have on the phone instead of shrinking
-    // beside a large cover (owner, 2026-11-30). As far as the height allows too.
-    val scale = minOf(column / PhoneColumn, columnHeight / PhoneHeight).coerceIn(1f, 2.2f)
-    val density = LocalDensity.current
+    val cover = minOf(songPart * 0.64f, (room - DeskPortraitExtra) / DeskPortraitRatio).coerceAtLeast(160.dp)
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.width(songPart).fillMaxHeight(), contentAlignment = Alignment.Center) {
-            Box(Modifier.width(column).height(columnHeight)) {
-                CompositionLocalProvider(
-                    LocalDensity provides androidx.compose.ui.unit.Density(density.density * scale, density.fontScale),
-                    LocalWindowWidth provides column / scale,
-                ) { StackedPortrait(p) }
-            }
-        }
+        Box(Modifier.width(songPart).fillMaxHeight(), contentAlignment = Alignment.Center) { DeskPortrait(p, cover) }
         Box(Modifier.weight(1f).fillMaxHeight()) { side() }
     }
 }
 
-/** The golden ratio. */
-private const val Phi = 1.618034f
-
-/** How much of the song's part its column fills. */
-private const val ColumnShare = 0.84f
-
-/** The column's height to its width: a phone's composition, slightly taller than square. */
-private const val ColumnAspect = 1.38f
-
-/** The song's column is never narrower than this, golden or not: the transport needs the room. */
-private val MinColumn = 360.dp
-
 /** At least this much display above and below the song's column. */
 private val VerticalAir = 40.dp
-
-/** How wide a phone's Now Playing column is: the wide layout scales from it. */
-private val PhoneColumn = 400.dp
-
-/** How tall the stacked composition is on a phone, from the title bar down. */
-private val PhoneHeight = 620.dp
 
 /** Short screens: the cover sits beside the title, like the original's Now Playing. */
 @Composable
