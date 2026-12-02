@@ -42,6 +42,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
@@ -176,10 +177,70 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
             SectionHeader("Online")
             OnlinePlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place) { navigator.jumpTo(place.path) } }
         }
+        if (onlineStatus != null) DeskPlaylists(graph, backStack, navigator, onNowPlaying)
         SectionHeader("Podium")
         Place(SettingsPlace.label, !onNowPlaying && current == SettingsPlace) { navigator.jumpTo(SettingsPlace.path) }
     }
 }
+
+/**
+ * The listener's playlists at the side, each with its cover (owner, 2026-12-02: "agrega imágenes,
+ * una playlist o así"), the way a desktop music app keeps the library in reach: the account's
+ * YouTube Music playlists when signed in, then the ones made in Podium. One click opens it.
+ */
+@Composable
+private fun DeskPlaylists(graph: AppGraph, backStack: SnapshotStateList<Dest>, navigator: Navigator, onNowPlaying: Boolean) {
+    val colors = PodiumTheme.colors
+    val type = PodiumTheme.type
+    val haptics = rememberPodiumHaptics()
+    val status by graph.online.status.collectAsStateWithLifecycle()
+    val canLibrary = status?.canLibrary == true
+    val account by produceState<List<app.podium.sources.api.PlaylistSummary>>(emptyList(), canLibrary) {
+        value = if (!canLibrary) emptyList() else
+            (graph.online.libraryPlaylists(0, 50) as? app.podium.core.common.Outcome.Success)?.value.orEmpty()
+    }
+    val mine by graph.online.playlists.collectAsStateWithLifecycle(emptyList())
+    if (account.isEmpty() && mine.isEmpty()) return
+    val shown = backStack.lastOrNull().let { (it as? Dest.Online)?.place }
+
+    @Composable
+    fun Item(title: String, detail: String, art: String?, lit: Boolean, place: OnlinePlace) {
+        val glass = colors.style == DisplayStyle.GLASS
+        val wash = if (lit && glass) Modifier.background(colors.labelPrimary.copy(alpha = 0.08f), ContinuousShape(PlaceCorner)) else Modifier
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.m)
+                .then(wash)
+                .focusProperties { canFocus = false }
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    haptics.navigate(forward = true)
+                    navigator.jumpTo(listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(place)))
+                }
+                .padding(horizontal = Spacing.s, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            app.podium.core.designsystem.artwork.ArtworkImage(art, PlaylistArt, fallbackText = title)
+            Column(Modifier.padding(start = Spacing.m).weight(1f)) {
+                PodiumText(title, illuminated(if (lit) type.rowFocused else type.row, lit), if (lit || glass) colors.labelPrimary else colors.labelSecondary)
+                if (detail.isNotEmpty()) PodiumText(detail, type.rowSecondary, colors.labelSecondary)
+            }
+        }
+    }
+
+    SectionHeader("Your playlists")
+    account.forEach { p ->
+        val place = OnlinePlace.Collection(p.id, p.title, isAlbum = false)
+        val detail = listOfNotNull(p.ownerName.takeIf { it.isNotBlank() }, p.trackCount?.let { if (it == 1) "1 song" else "$it songs" }).joinToString(", ")
+        Item(p.title, detail, p.artwork?.uri, !onNowPlaying && (shown as? OnlinePlace.Collection)?.id == p.id, place)
+    }
+    mine.forEach { p ->
+        Item(p.name, if (p.trackCount == 1) "1 song, in Podium" else "${p.trackCount} songs, in Podium", null, !onNowPlaying && (shown as? OnlinePlace.MyPlaylist)?.id == p.id, OnlinePlace.MyPlaylist(p.id, p.name))
+    }
+}
+
+/** A playlist's cover at the side: large enough to tell them apart at a glance. */
+private val PlaylistArt = 44.dp
 
 /** The deck's strip (D-112): the playing song, as the mini player; it opens Now Playing. */
 @Composable
