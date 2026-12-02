@@ -564,8 +564,11 @@ private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composa
     // (1/φ) and the lyrics the smaller; inside its part the song is a golden column (its width the
     // part's 1/φ, its height up to φ times its width), centred both ways, never against an edge.
     val songPart = width / Phi
-    val column = minOf(songPart / Phi, height / Phi).coerceAtLeast(minOf(MinColumn, songPart))
-    val columnHeight = minOf(height, column * Phi)
+    // Air above and below the column, as much as at its sides would be on a square: never against
+    // the display's foot (owner, 2026-12-02).
+    val room = height - VerticalAir * 2
+    val column = minOf(songPart / Phi, room / Phi).coerceAtLeast(minOf(MinColumn, songPart))
+    val columnHeight = minOf(room, column * Phi)
     // The column is laid out as a phone's is, then scaled up as a whole, so the title, the keys and
     // the notes keep the same proportions to the cover they have on the phone instead of shrinking
     // beside a large cover (owner, 2026-11-30). As far as the height allows too.
@@ -589,6 +592,9 @@ private const val Phi = 1.618034f
 
 /** The song's column is never narrower than this, golden or not: the transport needs the room. */
 private val MinColumn = 360.dp
+
+/** At least this much display above and below the song's column. */
+private val VerticalAir = 40.dp
 
 /** How wide a phone's Now Playing column is: the wide layout scales from it. */
 private val PhoneColumn = 400.dp
