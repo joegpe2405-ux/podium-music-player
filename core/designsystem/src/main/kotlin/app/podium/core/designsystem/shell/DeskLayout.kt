@@ -134,7 +134,13 @@ val DeskControlsHeight = 52.dp
  * A light veil keeps the displays and the Wheel the brightest things on it.
  */
 @Composable
-fun DeskBackdrop(art: ImageBitmap?, atmosphere: Atmosphere, modifier: Modifier = Modifier) {
+fun DeskBackdrop(
+    art: ImageBitmap?,
+    atmosphere: Atmosphere,
+    modifier: Modifier = Modifier,
+    /** The music's bass level, 0 to 1 (negative when unmeasured), for the soft fireworks; null for none. */
+    beat: (() -> Float)? = null,
+) {
     val colors = PodiumTheme.colors
     Box(modifier) {
         AtmosphereBackground(atmosphere, Modifier.matchParentSize())
@@ -156,6 +162,17 @@ fun DeskBackdrop(art: ImageBitmap?, atmosphere: Atmosphere, modifier: Modifier =
             }
         }
         Box(Modifier.matchParentSize().background(colors.canvas.copy(alpha = if (colors.isDark) 0.55f else 0.30f)))
+        if (beat != null && !PodiumTheme.motion.reduced) {
+            // The album's own light, brightened: the fireworks are made of it.
+            val lights = remember(atmosphere) {
+                listOf(
+                    androidx.compose.ui.graphics.lerp(atmosphere.top, androidx.compose.ui.graphics.Color.White, 0.55f),
+                    androidx.compose.ui.graphics.lerp(atmosphere.bottom, androidx.compose.ui.graphics.Color.White, 0.5f),
+                    androidx.compose.ui.graphics.lerp(atmosphere.top, atmosphere.bottom, 0.5f).let { androidx.compose.ui.graphics.lerp(it, androidx.compose.ui.graphics.Color.White, 0.7f) },
+                )
+            }
+            DeskFireworks(beat, lights, Modifier.matchParentSize())
+        }
     }
 }
 

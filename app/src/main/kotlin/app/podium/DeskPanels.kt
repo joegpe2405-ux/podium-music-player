@@ -30,6 +30,7 @@ import app.podium.core.designsystem.shell.DeskControlsHeight
 import app.podium.core.designsystem.shell.deskPane
 import app.podium.core.designsystem.symbol.PodiumSymbol
 import app.podium.core.designsystem.symbol.Symbol
+import app.podium.feature.online.OnlineStatus
 import app.podium.feature.online.SearchRequests
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -122,6 +123,15 @@ private val SettingsPlace = DeskPlace("Settings", listOf(Dest.Home, Dest.Setting
 
 private fun onlinePath(place: OnlinePlace) = listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(place))
 
+/** What the chosen online service can show, by its capabilities (owner, 2026-12-03): the side display follows it. */
+private fun OnlineStatus.offers(place: DeskPlace): Boolean = when ((place.path.last() as? Dest.Online)?.place) {
+    OnlinePlace.Search -> canSearch
+    OnlinePlace.Explore -> canBrowse
+    OnlinePlace.Liked, OnlinePlace.Playlists -> canLibrary
+    OnlinePlace.History -> canHistory
+    else -> true
+}
+
 /** Where the online service opens: its Home, with the cards (D-115). */
 private val OnlineHomePath = onlinePath(OnlinePlace.Home)
 
@@ -136,6 +146,12 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     val type = PodiumTheme.type
     val haptics = rememberPodiumHaptics()
     val onlineStatus by graph.online.status.collectAsStateWithLifecycle()
+    // The service shown (YouTube Music, Spotify, SoundCloud): the side display is its own.
+    val service by remember(graph) {
+        graph.registry.connectedSources.map { all ->
+            all.firstOrNull { it.enabled && it.descriptor.environment == app.podium.sources.api.MusicEnvironment.ONLINE }
+        }
+    }.collectAsStateWithLifecycle(null)
     val snapshot by graph.playbackController.snapshot.collectAsStateWithLifecycle()
     // The computer's own music (Cover Flow, Albums...) only when Settings asks for it (owner, 2026-11-30).
     val showLocal = app.podium.feature.settings.LocalDeskSettings.current?.localMusic ?: true
@@ -145,7 +161,7 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     val places = buildList {
         add(home)
         if (showLocal) addAll(LibraryPlaces)
-        if (onlineStatus != null) addAll(OnlinePlaces.filter { it.path != OnlineHomePath })
+        onlineStatus?.let { status -> addAll(OnlinePlaces.filter { it.path != OnlineHomePath && status.offers(it) }) }
         add(SettingsPlace)
     }
     // The deepest place the paper has passed through.
@@ -194,11 +210,11 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
             SectionHeader("Music")
             LibraryPlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place, place.symbol) { navigator.jumpTo(place.path) } }
         }
-        if (onlineStatus != null) {
-            SectionHeader("Online")
-            OnlinePlaces.filter { it.path != OnlineHomePath }.forEach { place -> Place(place.label, !onNowPlaying && current == place, place.symbol) { navigator.jumpTo(place.path) } }
+        onlineStatus?.let { status ->
+            SectionHeader(service?.descriptor?.displayName ?: "Online")
+            OnlinePlaces.filter { it.path != OnlineHomePath && status.offers(it) }.forEach { place -> Place(place.label, !onNowPlaying && current == place, place.symbol) { navigator.jumpTo(place.path) } }
         }
-        if (onlineStatus != null) DeskPlaylists(graph, backStack, navigator, onNowPlaying)
+        if (onlineStatus != null) DeskPlaylists(graph, backStack, navigator, onNowPlaying, service?.sourceId)
         SectionHeader("Podium")
         Place(SettingsPlace.label, !onNowPlaying && current == SettingsPlace, SettingsPlace.symbol) { navigator.jumpTo(SettingsPlace.path) }
     }
@@ -210,13 +226,15 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
  * YouTube Music playlists when signed in, then the ones made in Podium. One click opens it.
  */
 @Composable
-private fun DeskPlaylists(graph: AppGraph, backStack: SnapshotStateList<Dest>, navigator: Navigator, onNowPlaying: Boolean) {
+private fun DeskPlaylists(graph: AppGraph, backStack: SnapshotStateList<Dest>, navigator: Navigator, onNowPlaying: Boolean, serviceId: app.podium.core.model.SourceId?) {
     val colors = PodiumTheme.colors
     val type = PodiumTheme.type
     val haptics = rememberPodiumHaptics()
     val status by graph.online.status.collectAsStateWithLifecycle()
     val canLibrary = status?.canLibrary == true
-    val account by produceState<List<app.podium.sources.api.PlaylistSummary>>(emptyList(), canLibrary) {
+    val account by produceState<List<app.podium.sources.api.PlaylistSummary>>(emptyList(), canLibrary, serviceId) {
+        // Another service chosen: its own playlists, never the last one's while they load.
+        value = emptyList()
         value = if (!canLibrary) emptyList() else
             (graph.online.libraryPlaylists(0, 50) as? app.podium.core.common.Outcome.Success)?.value.orEmpty()
     }

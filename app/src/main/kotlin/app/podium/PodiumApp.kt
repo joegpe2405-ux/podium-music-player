@@ -680,7 +680,17 @@ fun PodiumApp(
                 content = {
                     if (form == DeviceForm.DESK && palette.isGlass) {
                         // The wide Podium wears the playing cover, blurred, as its Glass body (D-112).
-                        DeskBackdrop(nowPlayingArt, atmosphere, Modifier.fillMaxSize())
+                        // Soft fireworks to the bass of the music (owner, 2026-12-03); measured only while this shows.
+                        val pulse = graph.audioPulse
+                        androidx.compose.runtime.DisposableEffect(pulse) {
+                            val listening = pulse.listen()
+                            onDispose { listening.close() }
+                        }
+                        val beating = snapshot.status == app.podium.player.api.PlaybackStatus.Playing
+                        DeskBackdrop(
+                            nowPlayingArt, atmosphere, Modifier.fillMaxSize(),
+                            beat = { if (beating) pulse.bassAt(graph.playbackController.positionMs()) else -1f },
+                        )
                     } else {
                         Body(palette, remember(colors.isDark) { Atmosphere.neutral(colors) }, art = null)
                     }
