@@ -689,7 +689,14 @@ fun PodiumApp(
                         val beating = snapshot.status == app.podium.player.api.PlaybackStatus.Playing
                         DeskBackdrop(
                             nowPlayingArt, atmosphere, Modifier.fillMaxSize(),
-                            beat = { if (beating) pulse.bassAt(graph.playbackController.positionMs()) else -1f },
+                            beat = {
+                    if (!beating) -1f else {
+                        val bass = pulse.bassAt(graph.playbackController.positionMs())
+                        // No measured audio (the computer's player doesn't hand it over): a steady,
+                        // gentle pulse so the backdrop still plays; it isn't synced to the song.
+                        if (bass >= 0f) bass else if ((System.nanoTime() / 1_000_000L) % 680L < 60L) 0.3f else 0.02f
+                    }
+                },
                         )
                     } else {
                         Body(palette, remember(colors.isDark) { Atmosphere.neutral(colors) }, art = null)
