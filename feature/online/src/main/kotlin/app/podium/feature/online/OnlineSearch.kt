@@ -66,7 +66,13 @@ private sealed interface SearchRow {
 fun OnlineSearchScreen(repository: OnlineRepository, actions: OnlineActions, navigate: (OnlinePlace) -> Unit) {
     val likedIds by repository.likedIds.collectAsStateWithLifecycle()
     val overlayHost = overlay()
-    var query by rememberSaveable { mutableStateOf("") }
+    val requests = LocalSearchRequests.current
+    val miniatureCopy = app.podium.core.designsystem.component.LocalMiniature.current
+    var query by rememberSaveable { mutableStateOf(if (miniatureCopy) "" else requests?.take() ?: "") }
+    // A search asked for while this screen is open (the desk's search bar) replaces the query.
+    if (requests != null && !miniatureCopy) LaunchedEffect(requests) {
+        requests.requests.collect { asked -> if (asked != null) query = requests.take() ?: query }
+    }
     var results by remember { mutableStateOf<Remote<app.podium.sources.api.SearchResults>?>(null) }
     var songs by remember { mutableStateOf<List<Track>>(emptyList()) }
     var moreExhausted by remember { mutableStateOf(false) }

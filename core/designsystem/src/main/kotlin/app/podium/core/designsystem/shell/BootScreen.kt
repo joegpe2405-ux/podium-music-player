@@ -1,14 +1,5 @@
 package app.podium.core.designsystem.shell
 
-import android.graphics.Bitmap
-import android.graphics.BitmapShader
-import android.graphics.LinearGradient
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.PathMeasure
-import android.graphics.RectF
-import android.graphics.Shader
-import android.graphics.Typeface
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -23,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -39,25 +31,19 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.asAndroidBitmap
-import androidx.compose.ui.graphics.asComposePath
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import app.podium.core.designsystem.R
 import app.podium.core.designsystem.theme.PodiumTheme
 import app.podium.core.interaction.InputTargetEffect
 import app.podium.core.interaction.PodiumInput
@@ -161,6 +147,9 @@ fun BootScreen(reveal: BootReveal, onChime: () -> Unit, onFinished: () -> Unit, 
             finished()
             return@LaunchedEffect
         }
+        // Let the first frames draw (and build the mark) before the clock starts, so the
+        // opening isn't skipped past by however long that took.
+        repeat(2) { withFrameNanos { } }
         if (reduced) {
             chime()
             reveal.time = BootTimeline.SETTLE_END
@@ -218,13 +207,12 @@ fun BootScreen(reveal: BootReveal, onChime: () -> Unit, onFinished: () -> Unit, 
  */
 @Composable
 internal fun BootMark(time: () -> Float, modifier: Modifier = Modifier, fade: () -> Float = { -1f }) {
-    val context = LocalContext.current
     val density = LocalDensity.current
-    val typeface = remember(context) { runCatching { context.resources.getFont(R.font.archivo_wordmark) }.getOrNull() ?: Typeface.DEFAULT_BOLD }
+    val outliner = rememberWordmarkOutliner()
     val flakes = remember(density.density) { wordmarkFlakes(density.density) }
     var art by remember { mutableStateOf<MarkArt?>(null) }
     Canvas(modifier) {
-        val current = art?.takeIf { it.width == size.width && it.height == size.height } ?: MarkArt.build(typeface, size.width, size.height, flakes).also { art = it }
+        val current = art?.takeIf { it.width == size.width && it.height == size.height } ?: MarkArt.build(outliner, size.width, size.height, flakes).also { art = it }
         val f = fade()
         if (f >= 0f) {
             drawRect(Color.Black, alpha = 1f - f)
@@ -233,6 +221,21 @@ internal fun BootMark(time: () -> Float, modifier: Modifier = Modifier, fade: ()
         }
         drawBootFrame(time(), current)
     }
+}
+
+/** The wordmark's outlines at one text size, in its own coordinates (baseline at 0). */
+internal class WordmarkGlyphs(val word: Path, val p: Path, val counter: Path)
+
+/**
+ * Turns the wordmark's typeface into outlines: "PODIUM", the P alone, and the O's counter. Each
+ * platform has its own (BootArt.android.kt; the desktop build's BootArt.desktop.kt), as it does
+ * for [wordmarkPicture], [flakeBrush] and [wordmarkFlakes].
+ */
+internal fun interface WordmarkOutliner {
+    fun outline(textSize: Float): WordmarkGlyphs
+
+    /** How many ems wide the wordmark is (the desktop build's own name is longer, D-117). */
+    val ems: Float get() = WordmarkEms
 }
 
 /** What the boot draws with, for one canvas size: the mark's outlines, laid out, and the wordmark as a picture. */
@@ -258,89 +261,20 @@ internal class MarkArt private constructor(
     val lens: Float get() = min(width, height) * 0.42f
 
     companion object {
-        fun build(typeface: Typeface, width: Float, height: Float, flakes: ImageBitmap): MarkArt {
+        fun build(outliner: WordmarkOutliner, width: Float, height: Float, flakes: ImageBitmap): MarkArt {
             // Three quarters of the width; on a wide, short screen, held to about a third of its height.
             val markWidth = min(width * 0.76f, height * 1.8f)
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                this.typeface = typeface
-                textSize = markWidth / WordmarkEms
-                letterSpacing = -0.01f
-            }
-            val word = android.graphics.Path().also { paint.getTextPath("PODIUM", 0, 6, 0f, 0f, it) }
-            val p = android.graphics.Path().also { paint.getTextPath("P", 0, 1, 0f, 0f, it) }
-            val oAt = paint.measureText("PO") - paint.measureText("O")
-            val o = android.graphics.Path().also { paint.getTextPath("O", 0, 1, oAt, 0f, it) }
-            val counter = innermost(o)
-            val wb = bounds(word)
-            val picture = picture(word, wb, flakes)
+            val glyphs = outliner.outline(markWidth / outliner.ems)
+            val wb = glyphs.word.getBounds()
+            val picture = wordmarkPicture(glyphs.word, wb, flakes, SilverStops)
             return MarkArt(
                 width, height,
-                word.asComposePath(), p.asComposePath(), counter.asComposePath(),
-                wb, bounds(p), bounds(counter), picture, flakes,
+                glyphs.word, glyphs.p, glyphs.counter,
+                wb, glyphs.p.getBounds(), glyphs.counter.getBounds(), picture, flakes,
             )
-        }
-
-        private fun bounds(path: android.graphics.Path): Rect {
-            val r = RectF()
-            path.computeBounds(r, true)
-            return Rect(r.left, r.top, r.right, r.bottom)
-        }
-
-        /** The smallest closed contour of a glyph: its counter. */
-        private fun innermost(glyph: android.graphics.Path): android.graphics.Path {
-            val measure = PathMeasure(glyph, false)
-            var best: android.graphics.Path? = null
-            var bestArea = Float.MAX_VALUE
-            do {
-                val contour = android.graphics.Path()
-                if (!measure.getSegment(0f, measure.length, contour, true)) continue
-                contour.close()
-                val r = RectF()
-                contour.computeBounds(r, true)
-                val area = r.width() * r.height()
-                if (area > 1f && area < bestArea) {
-                    bestArea = area
-                    best = contour
-                }
-            } while (measure.nextContour())
-            return best ?: glyph
-        }
-
-        /** The wordmark drawn into a bitmap of its own size: silver, white where the light falls, with its flakes. */
-        private fun picture(word: android.graphics.Path, wb: Rect, flakes: ImageBitmap): ImageBitmap {
-            val pad = 2
-            val w = (wb.width + pad * 2).roundToInt().coerceAtLeast(1)
-            val h = (wb.height + pad * 2).roundToInt().coerceAtLeast(1)
-            val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val canvas = android.graphics.Canvas(bitmap)
-            canvas.translate(pad - wb.left, pad - wb.top)
-            val silver = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                shader = LinearGradient(
-                    0f, wb.top, 0f, wb.bottom,
-                    SilverStops.map { it.second.toArgbInt() }.toIntArray(),
-                    SilverStops.map { it.first }.toFloatArray(),
-                    Shader.TileMode.CLAMP,
-                )
-            }
-            canvas.drawPath(word, silver)
-            canvas.save()
-            canvas.clipPath(word)
-            val sparkle = Paint().apply {
-                shader = BitmapShader(flakes.asAndroidBitmapCompat(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).also { s ->
-                    s.setLocalMatrix(Matrix().apply { setTranslate(wb.left, wb.top) })
-                }
-            }
-            canvas.drawRect(wb.left, wb.top, wb.right, wb.bottom, sparkle)
-            canvas.restore()
-            return bitmap.asImageBitmap()
         }
     }
 }
-
-private fun Color.toArgbInt(): Int =
-    android.graphics.Color.argb((alpha * 255).roundToInt(), (red * 255).roundToInt(), (green * 255).roundToInt(), (blue * 255).roundToInt())
-
-private fun ImageBitmap.asAndroidBitmapCompat(): Bitmap = asAndroidBitmap()
 
 /** One frame of the boot at [t] ms. */
 internal fun DrawScope.drawBootFrame(t: Float, art: MarkArt) {
@@ -578,7 +512,7 @@ private fun DrawScope.drawMarkPath(art: MarkArt, alpha: Float, flakes: Float) {
     drawPath(art.word, Brush.verticalGradient(*SilverStops, startY = wb.top, endY = wb.bottom), alpha = alpha)
     if (flakes > 0f) {
         clipPath(art.word) {
-            drawRect(FlakeBrush(art.flakes, Offset(wb.left, wb.top)), topLeft = wb.topLeft, size = wb.size, alpha = alpha * flakes)
+            drawRect(flakeBrush(art.flakes, Offset(wb.left, wb.top)), topLeft = wb.topLeft, size = wb.size, alpha = alpha * flakes)
         }
     }
 }
@@ -611,14 +545,6 @@ private fun DrawScope.drawDive(t: Float, art: MarkArt) {
     withTransform({ transform(matrix) }) {
         drawMarkPath(art, alpha = 1f, flakes = 1f - BootTimeline.phase(e, 0f, 0.35f))
     }
-}
-
-/** The wordmark's flakes as a brush, laid from [origin] so they sit where the picture has them. */
-private class FlakeBrush(private val tile: ImageBitmap, private val origin: Offset) : ShaderBrush() {
-    override fun createShader(size: Size): Shader =
-        BitmapShader(tile.asAndroidBitmapCompat(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
-            setLocalMatrix(Matrix().apply { setTranslate(origin.x, origin.y) })
-        }
 }
 
 /** A sweep of soft spectral colour for the lens's rim, turned by [shift] degrees. */
@@ -661,37 +587,7 @@ private const val SKIP_DIVE_MS = 260
 private const val REDUCED_HOLD_MS = 900L
 
 /** From the top of the line to the bottom: white where the light falls, then a soft silver. */
-private val SilverStops = arrayOf(0.18f to Color(0xFFEFEFF2), 0.52f to Color(0xFFD3D3D9), 0.84f to Color(0xFFA3A3AD))
+internal val SilverStops = arrayOf(0.18f to Color(0xFFEFEFF2), 0.52f to Color(0xFFD3D3D9), 0.84f to Color(0xFFA3A3AD))
 
 /** "PODIUM" is this many ems wide at the wordmark's letter spacing. */
 private const val WordmarkEms = 5.31f
-
-/**
- * One tile of the wordmark's flakes, from the body's seeded field (so it is the same every launch):
- * bright flakes and darker specks on transparent, each about a dp across.
- */
-private fun wordmarkFlakes(pxPerDp: Float): ImageBitmap {
-    val tile = (96 * pxPerDp).roundToInt().coerceIn(128, 512)
-    val flakes = GlitterField.flakes(tile, density = 0.85f, amount = 0.55f, flakePx = GlitterField.flakePx(0.4f, pxPerDp), seed = 71)
-    val bitmap = Bitmap.createBitmap(tile, tile, Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bitmap)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    for (f in flakes) {
-        paint.color = if (f.lit) {
-            android.graphics.Color.argb((140 + 115 * f.brightness).roundToInt(), 255, 255, 255)
-        } else {
-            android.graphics.Color.argb((30 + 70 * f.brightness).roundToInt(), 24, 24, 30)
-        }
-        // Each flake at its place and wrapped across the edges, so the tiles join seamlessly.
-        for (dx in intArrayOf(0, -tile, tile)) for (dy in intArrayOf(0, -tile, tile)) {
-            val x = f.x + dx
-            val y = f.y + dy
-            if (x < -f.size || y < -f.size || x > tile + f.size || y > tile + f.size) continue
-            canvas.save()
-            canvas.rotate(f.angle, x, y)
-            canvas.drawRect(x - f.size / 2, y - f.size / 2, x + f.size / 2, y + f.size / 2, paint)
-            canvas.restore()
-        }
-    }
-    return bitmap.asImageBitmap()
-}

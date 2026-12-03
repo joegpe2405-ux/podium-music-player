@@ -178,6 +178,8 @@ class StreamResolver(
         // The listener chose a song in one environment; it plays in that environment (D-36). An
         // unknown source (no longer registered) has no environment to fall back within.
         val environment = environmentOf(track.source.sourceId)
+        // A source whose songs play from it alone (D-113) is never covered by another's copy.
+        val policy = if (registry.get(track.source.sourceId)?.descriptor?.exactFallback == false) FallbackPolicy.NONE else request.fallbackPolicy
 
         // 1. An owned copy (download / local file) of this track — the same song, or an EXACT copy
         //    in the same environment; never a copy from the other environment.
@@ -201,7 +203,7 @@ class StreamResolver(
 
         // 2. The listener's custom sources (D-91, D-92), first, in their order: any EXACT copy, within
         //    one time budget for them all; otherwise the song's own source plays it.
-        if (request.fallbackPolicy == FallbackPolicy.EXACT_ONLY && request.purpose != Purpose.DOWNLOAD && environment != null) {
+        if (policy == FallbackPolicy.EXACT_ONLY && request.purpose != Purpose.DOWNLOAD && environment != null) {
             fromPreferred(track, request, environment, attempts, preferredBudgetMillis)?.let { return it }
         }
 
@@ -213,7 +215,7 @@ class StreamResolver(
         //    order — never LOCAL <-> ONLINE (D-36). A copy already known to be EXACT (several sources
         //    answered the same search, D-35) is used directly; otherwise the source is searched and
         //    the matcher decides.
-        if (request.fallbackPolicy == FallbackPolicy.EXACT_ONLY && request.purpose != Purpose.PREFETCH && environment != null) {
+        if (policy == FallbackPolicy.EXACT_ONLY && request.purpose != Purpose.PREFETCH && environment != null) {
             for (source in registry.ordered(environment)) {
                 if (source.descriptor.id == track.source.sourceId) continue
                 val candidate = knownExactEquivalent(source, track) ?: findExactEquivalent(source, track, attempts) ?: continue

@@ -16,7 +16,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -129,7 +128,7 @@ internal fun ContinuousLine(
             @Suppress("UNUSED_EXPRESSION")
             tick // read in the draw phase: a new frame redraws without recomposing
             drawRect(LineInk.Paper)
-            drawIntoCanvas { painter.draw(it.nativeCanvas, size.width, size.height, current, frame, reduced) }
+            drawIntoCanvas { painter.draw(it.lineCanvas(), size.width, size.height, current, frame, reduced) }
         }
     }
 }

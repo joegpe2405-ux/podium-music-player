@@ -1,6 +1,5 @@
 package app.podium.core.designsystem.shell
 
-import android.graphics.BlurMaskFilter
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.spring
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
-import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -293,20 +291,6 @@ private fun DrawScope.paintHousings(g: PillGeometry, colors: PodiumColors, tone:
     val inset = pill * 0.27f
     g.separators.forEach { (x, alpha) ->
         if (alpha > 0.01f) drawLine(line.copy(alpha = line.alpha * alpha), Offset(x, inset), Offset(x, pill - inset), 1.dp.toPx())
-    }
-}
-
-/** A soft shadow under [path], [offsetY] down, blurred by [radius]. */
-private fun DrawScope.softShadow(path: Path, color: Color, radius: Float, offsetY: Float) {
-    drawIntoCanvas { canvas ->
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color.toArgb()
-            maskFilter = BlurMaskFilter(radius, BlurMaskFilter.Blur.NORMAL)
-        }
-        canvas.nativeCanvas.save()
-        canvas.nativeCanvas.translate(0f, offsetY)
-        canvas.nativeCanvas.drawPath(path.asAndroidPath(), paint)
-        canvas.nativeCanvas.restore()
     }
 }
 

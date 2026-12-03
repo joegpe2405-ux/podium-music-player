@@ -427,7 +427,7 @@ private fun SourceTextEntry(
     }
     val paste: () -> Unit = {
         scope.launch {
-            val pasted = runCatching { clipboard.getClipEntry()?.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString() }.getOrNull()
+            val pasted = runCatching { clipboard.pastedText() }.getOrNull()
             if (pasted.isNullOrBlank()) haptics.reject() else {
                 text = pasted.trim().take(MAX_TEXT)
                 haptics.confirm()

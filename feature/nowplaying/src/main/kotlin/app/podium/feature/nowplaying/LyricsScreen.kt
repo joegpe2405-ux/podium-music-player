@@ -8,8 +8,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -110,7 +113,17 @@ interface LyricsGateway {
  *   Continuous line keeps its own instrumental line art.
  */
 @Composable
-fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: AudioPulse = AudioPulse.None) {
+fun LyricsScreen(
+    controller: PlaybackController,
+    gateway: LyricsGateway,
+    pulse: AudioPulse = AudioPulse.None,
+    /**
+     * Beside Now Playing on the desk (D-112) rather than a screen of its own: no paper of its own (the
+     * words sit on the display, in its ink), and the mouse answers what Center would, since the Wheel
+     * stays Now Playing's.
+     */
+    pane: Boolean = false,
+) {
     val snapshot by controller.snapshot.collectAsStateWithLifecycle()
     val item = snapshot.item
     val haptics = rememberPodiumHaptics()
@@ -164,6 +177,7 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
         onPauseOrDispose { listening.close() }
     }
     val continuous = LocalLyricsTheme.current == LyricsTheme.CONTINUOUS_LINE
+    val karaoke = LocalLyricsTheme.current == LyricsTheme.KARAOKE
     // When the orb comes (D-83): Classic only, from the lyrics' own times.
     val orb = remember(lyrics, result, item?.durationMs, continuous) {
         when {
@@ -263,12 +277,14 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
     // Classic: the two states of the display, Bone's paper and Carbon's black, never anything else;
     // turning with every line, or staying one (D-100). Continuous line: one matte black sheet with
     // ivory ink (D-81).
-    val inverted = lyricInverted(LocalLyricsBackground.current, continuous, lines.isNotEmpty(), index)
+    // Karaoke reads several lines at once: its paper doesn't turn with each one.
+    val inverted = lyricInverted(LocalLyricsBackground.current, continuous, lines.isNotEmpty(), if (karaoke) 0 else index)
     val reduced = PodiumTheme.motion.reduced
     val spec = if (reduced || continuous) snap<Color>() else tween<Color>(INVERT_MS)
-    val paper by animateColorAsState(if (continuous) LineInk.Paper else if (inverted) CarbonColors.canvas else PaperColors.canvas, spec, label = "lyricPaper")
-    val ink by animateColorAsState(if (continuous) LineInk.Ivory else if (inverted) CarbonColors.labelPrimary else PaperColors.labelPrimary, spec, label = "lyricInk")
-    val quiet = if (continuous) LineInk.Quiet else if (inverted) CarbonColors.labelSecondary else PaperColors.labelSecondary
+    val display = PodiumTheme.colors
+    val paper by animateColorAsState(if (pane) Color.Transparent else if (continuous) LineInk.Paper else if (inverted) CarbonColors.canvas else PaperColors.canvas, spec, label = "lyricPaper")
+    val ink by animateColorAsState(if (pane) display.labelPrimary else if (continuous) LineInk.Ivory else if (inverted) CarbonColors.labelPrimary else PaperColors.labelPrimary, spec, label = "lyricInk")
+    val quiet = if (pane) display.labelSecondary else if (continuous) LineInk.Quiet else if (inverted) CarbonColors.labelSecondary else PaperColors.labelSecondary
     // What the line draws: the same lyrics, timed by the same rules (LYRICS_ARCHITECTURE.md §12.3).
     val script = remember(lyrics, item?.durationMs, continuous) {
         if (!continuous) {
@@ -289,7 +305,18 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
             Modifier
                 .fillMaxSize()
                 .background(paper)
-                .pointerInput(Unit) { detectTapGestures(onTap = { details = !details }) },
+                .pointerInput(pane, result) {
+                    detectTapGestures(onTap = {
+                        when {
+                            pane && result == LyricsResult.NeedsConsent -> {
+                                gateway.allow()
+                                reload++
+                            }
+                            pane && (result is LyricsResult.Failed || result is LyricsResult.Offline) -> reload++
+                            else -> details = !details
+                        }
+                    })
+                },
         ) {
             when {
                 item == null -> Message("Nothing playing", "Choose a song, then open its lyrics.", ink, quiet)
@@ -297,21 +324,24 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
                 result == null -> Finding(ink, quiet)
                 result == LyricsResult.NeedsConsent -> Message(
                     "Find lyrics online?",
-                    "Podium sends the song title, artist, album and length to ${gateway.attribution.name}. Press Center to allow. Menu goes back.",
+                    "Podium sends the song title, artist, album and length to ${gateway.attribution.name}. ${if (pane) "Click here to allow." else "Press Center to allow. Menu goes back."}",
                     ink,
                     quiet,
                 )
                 // Classic: no words to show, so the orb shows the music (D-83).
-                result == LyricsResult.NotFound && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "No lyrics found", page = {})
+                result == LyricsResult.NotFound && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "No lyrics found", world = !pane, page = {})
                 result == LyricsResult.NotFound -> Message("No lyrics found", "Lyrics for this song aren't available.", ink, quiet)
-                result == LyricsResult.Offline -> Message("Lyrics unavailable offline", "Connect, then press Center to try again.", ink, quiet)
+                result == LyricsResult.Offline -> Message("Lyrics unavailable offline", if (pane) "Connect, then click here to try again." else "Connect, then press Center to try again.", ink, quiet)
                 result is LyricsResult.RateLimited -> Message(
                     "The lyrics service is busy",
                     "It asked Podium to wait. Podium asks again by itself ${waitText((result as LyricsResult.RateLimited).retryInMs)}.",
                     ink,
                     quiet,
                 )
-                result == LyricsResult.Failed -> Message("Couldn't load lyrics", "Press Center to try again.", ink, quiet)
+                result == LyricsResult.Failed -> Message("Couldn't load lyrics", if (pane) "Click here to try again." else "Press Center to try again.", ink, quiet)
+                // Beside Now Playing on the computer: every line, the sung one lit, as a desktop player
+                // shows them (owner, 2026-12-02); a click on a timed line goes there.
+                pane && !karaoke && lines.isNotEmpty() -> PaneLyricList(lines, index, ink, quiet, onLine = (lyrics as? Lyrics.Synced)?.takeIf { snapshot.controls.seek }?.let { synced -> { i: Int -> controller.seekTo(synced.lines[i].startMs) } })
                 script != null && item != null -> {
                     // A song without words is drawn too: one instrumental composition across it.
                     val words = lyrics != Lyrics.Instrumental
@@ -330,10 +360,14 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
                         PodiumText("Instrumental", PodiumTheme.type.footnote, quiet, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(top = 14.dp))
                     }
                 }
-                lyrics == Lyrics.Instrumental && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "Instrumental", page = {})
+                lyrics == Lyrics.Instrumental && orb.always -> OrbStage(controller, pulse, orb, advancing, following = true, paper, "Instrumental", world = !pane, page = {})
                 lyrics == Lyrics.Instrumental -> Message("Instrumental", "This song has no words.", ink, quiet)
-                else -> OrbStage(controller, pulse, orb, advancing, following = lyrics is Lyrics.Synced && following, paper, caption = null) { swell ->
-                    Lyric(lines.getOrElse(index) { "" }, ink, quiet, if (lyrics is Lyrics.Synced) shown else Int.MAX_VALUE, swell)
+                else -> OrbStage(controller, pulse, orb, advancing, following = lyrics is Lyrics.Synced && following, paper, caption = null, world = !pane) { swell ->
+                    if (karaoke) {
+                        Karaoke(lines, index, ink, quiet, if (lyrics is Lyrics.Synced) shown else Int.MAX_VALUE, swell)
+                    } else {
+                        Lyric(lines.getOrElse(index) { "" }, ink, quiet, if (lyrics is Lyrics.Synced) shown else Int.MAX_VALUE, swell, largest = if (pane) PaneLyricMax else 64.dp)
+                    }
                 }
             }
             if (details && item != null) {
@@ -364,7 +398,7 @@ fun LyricsScreen(controller: PlaybackController, gateway: LyricsGateway, pulse: 
  * (only before the song's first line), a quiet ellipsis waits.
  */
 @Composable
-private fun Lyric(text: String, color: Color, quiet: Color, shown: Int, swell: () -> Float = { 0f }) {
+private fun Lyric(text: String, color: Color, quiet: Color, shown: Int, swell: () -> Float = { 0f }, largest: androidx.compose.ui.unit.Dp = 64.dp) {
     val measurer = rememberTextMeasurer(cacheSize = 64)
     val base = PodiumTheme.type.title
     val typeface = LocalLyricsTypeface.current
@@ -391,7 +425,7 @@ private fun Lyric(text: String, color: Color, quiet: Color, shown: Int, swell: (
         val marginY = maxHeight * 0.12f
         val widthPx = with(density) { (maxWidth - marginX * 2).toPx() }
         val heightPx = with(density) { (maxHeight - marginY * 2).toPx() }
-        val maxFont = with(density) { (maxHeight * 0.16f).coerceAtMost(64.dp).toPx() }
+        val maxFont = with(density) { (maxHeight * 0.16f).coerceAtMost(largest).toPx() }
         val minFont = with(density) { 20.sp.toPx() }
         val layout = remember(text, widthPx, heightPx, style) {
             LyricLayout.layout(text, widthPx, heightPx, maxFont, minFont) { word, px ->
@@ -428,6 +462,121 @@ private fun Lyric(text: String, color: Color, quiet: Color, shown: Int, swell: (
         }
     }
 }
+
+/** Every line of the song, the one being sung lit and kept a third of the way down; the rest quiet. */
+@Composable
+private fun PaneLyricList(lines: List<String>, current: Int, ink: Color, quiet: Color, onLine: ((Int) -> Unit)?) {
+    val state = androidx.compose.foundation.lazy.rememberLazyListState()
+    val density = LocalDensity.current
+    val base = PodiumTheme.type.title
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val font = (maxHeight * 0.036f).coerceIn(20.dp, 40.dp)
+        val style = remember(base, font) { base.copy(fontSize = with(density) { font.toSp() }, fontWeight = FontWeight.Bold, lineHeight = with(density) { (font * 1.25f).toSp() }, letterSpacing = 0.sp) }
+        LaunchedEffect(current) { state.animateScrollToItem(current.coerceAtLeast(0)) }
+        androidx.compose.foundation.lazy.LazyColumn(
+            state = state,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(top = maxHeight * 0.3f, bottom = maxHeight * 0.65f, end = 32.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(font * 1.1f),
+        ) {
+            items(lines.size) { i ->
+                val lit = i == current
+                val alpha by animateFloatAsState(if (lit) 1f else 0.42f, tween(LINE_FADE_MS), label = "line")
+                androidx.compose.foundation.text.BasicText(
+                    lines[i].ifBlank { "…" },
+                    style = style.copy(color = (if (lit) ink else quiet).copy(alpha = alpha)),
+                    modifier = Modifier.fillMaxWidth().then(
+                        if (onLine == null) Modifier else Modifier.clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { onLine(i) },
+                    ),
+                )
+            }
+        }
+    }
+}
+
+private const val LINE_FADE_MS = 280
+
+/**
+ * Karaoke (D-116): the line being sung in the middle, its first [shown] words lit in [color] and the
+ * rest in [quiet], the line before above it and the next lines beneath, fading with distance, so the
+ * words to come can be read ahead. A new line slides up into place.
+ */
+@Composable
+private fun Karaoke(lines: List<String>, index: Int, color: Color, quiet: Color, shown: Int, swell: () -> Float = { 0f }) {
+    val typeface = LocalLyricsTypeface.current
+    val base = PodiumTheme.type.title
+    val reduced = PodiumTheme.motion.reduced
+    BoxWithConstraints(
+        Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val s = 1f + SWELL_SCALE * swell()
+                scaleX = s
+                scaleY = s
+            }
+            .semantics {
+                contentDescription = lines.getOrElse(index) { "" }
+                liveRegion = LiveRegionMode.Polite
+            },
+    ) {
+        // Sized from the display: the sung line large, the others a step down.
+        val big = (maxHeight * 0.075f).coerceIn(22.dp, 40.dp)
+        val small = big * 0.72f
+        val density = LocalDensity.current
+        fun style(size: androidx.compose.ui.unit.Dp, text: String, weight: FontWeight) =
+            base.copy(fontFamily = typeface.familyFor(text), fontWeight = weight, letterSpacing = 0.sp, fontSize = with(density) { size.toSp() }, lineHeight = with(density) { (size * 1.25f).toSp() })
+        androidx.compose.animation.AnimatedContent(
+            targetState = index,
+            transitionSpec = {
+                if (reduced) {
+                    androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                } else {
+                    val up = targetState >= initialState
+                    (androidx.compose.animation.slideInVertically(tween(260)) { h -> if (up) h / 6 else -h / 6 } + androidx.compose.animation.fadeIn(tween(220))) togetherWith
+                        (androidx.compose.animation.slideOutVertically(tween(260)) { h -> if (up) -h / 6 else h / 6 } + androidx.compose.animation.fadeOut(tween(180)))
+                }
+            },
+            label = "karaoke",
+            modifier = Modifier.fillMaxSize(),
+        ) { at ->
+            Column(
+                Modifier.fillMaxSize().padding(horizontal = maxWidth * 0.07f),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center,
+            ) {
+                lines.getOrNull(at - 1)?.takeIf { it.isNotBlank() }?.let { before ->
+                    androidx.compose.foundation.text.BasicText(before, style = style(small, before, FontWeight.Medium).copy(color = quiet.copy(alpha = 0.55f)), maxLines = 2)
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(big * 0.6f))
+                }
+                val line = lines.getOrElse(at) { "" }
+                val lit = if (at == index) shown else Int.MAX_VALUE
+                androidx.compose.foundation.text.BasicText(karaokeLine(line, lit, color, quiet), style = style(big, line, FontWeight.Bold), maxLines = 3)
+                for (k in 1..KARAOKE_AHEAD) {
+                    val next = lines.getOrNull(at + k) ?: break
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(big * 0.45f))
+                    androidx.compose.foundation.text.BasicText(
+                        next,
+                        style = style(small, next, FontWeight.Medium).copy(color = quiet.copy(alpha = (0.95f - 0.22f * (k - 1)).coerceAtLeast(0.3f))),
+                        maxLines = 2,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The sung line: its first [lit] words in [color], the rest still to come in [quiet]. */
+internal fun karaokeLine(text: String, lit: Int, color: Color, quiet: Color) = androidx.compose.ui.text.buildAnnotatedString {
+    val words = text.split(' ')
+    words.forEachIndexed { i, word ->
+        if (i > 0) append(' ')
+        val start = length
+        append(word)
+        addStyle(androidx.compose.ui.text.SpanStyle(color = if (i < lit) color else quiet), start, length)
+    }
+}
+
+/** How many lines to come karaoke shows beneath the sung one. */
+private const val KARAOKE_AHEAD = 3
 
 /** Looking for the words: the loading pinwheel in the lyric paper's own ink (D-43). */
 @Composable
@@ -489,3 +638,6 @@ private fun waitText(ms: Long): String {
 }
 
 private const val RETRY_SLACK_MS = 500L
+
+/** Beside the song (D-112) the words stay in proportion with the title and the cover, not a wall of type. */
+private val PaneLyricMax = 46.dp

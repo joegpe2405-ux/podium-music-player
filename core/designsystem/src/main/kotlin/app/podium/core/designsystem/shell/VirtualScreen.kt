@@ -90,7 +90,7 @@ const val DisplayTestTag = "podium-display"
 const val StatusTestTag = "podium-status"
 /** The title bar's height: its housings with the edge margin above and below (D-103). */
 val ScreenHeaderHeight: Dp = Spacing.titleBar
-private val BezelWidth = 3.dp
+internal val BezelWidth = 3.dp
 
 /**
  * The display set into the device (D-26): a black bezel window, the panel inside it with its own
@@ -107,6 +107,32 @@ fun VirtualScreen(modifier: Modifier = Modifier, content: @Composable BoxScope.(
     // Apple-style continuous corners on the lit displays (D-103); the instrument keeps its own.
     val outer = if (continuous) ContinuousShape(corner + BezelWidth) else RoundedCornerShape(corner + BezelWidth)
     val inner = if (continuous) ContinuousShape(corner) else RoundedCornerShape(corner)
+    // The wide Podium in Glass (D-112): frosted panes over the blurred cover, iPhone-like, with a
+    // light rim instead of the black bezel. A background the listener chose keeps the usual panel.
+    val frosted = LocalDeviceForm.current == DeviceForm.DESK && colors.style == DisplayStyle.GLASS &&
+        LocalDisplaySurface.current == null
+    if (frosted) {
+        Box(
+            modifier
+                .clip(outer)
+                .background(colors.canvas.copy(alpha = if (colors.isDark) 0.52f else 0.56f))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.7f), Color.White.copy(alpha = 0.2f))), outer)
+                .testTag(DisplayTestTag)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.linearGradient(
+                            0f to Color.White.copy(alpha = if (colors.isDark) 0.06f else 0.14f),
+                            0.38f to Color.Transparent,
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height * 0.7f),
+                        ),
+                    )
+                },
+            content = content,
+        )
+        return
+    }
     Box(
         modifier
             // Carbon (D-101): the display is set into the steel — a recessed seam around the bezel,

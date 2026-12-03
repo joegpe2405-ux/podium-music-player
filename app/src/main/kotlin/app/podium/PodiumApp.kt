@@ -1,7 +1,5 @@
 package app.podium
 
-import android.app.Activity
-import android.content.Intent
 import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -61,14 +59,12 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation3.runtime.NavEntry
@@ -111,6 +107,10 @@ import app.podium.core.designsystem.shell.BootScreen
 import app.podium.core.designsystem.shell.BootReveal
 import app.podium.core.designsystem.shell.DeviceBody
 import app.podium.core.designsystem.shell.DeviceLayout
+import app.podium.core.designsystem.shell.DeskBackdrop
+import app.podium.core.designsystem.shell.DeskLayout
+import app.podium.core.designsystem.shell.DeviceForm
+import app.podium.core.designsystem.shell.LocalDeviceForm
 import app.podium.core.designsystem.shell.PowerButton
 import app.podium.core.designsystem.shell.ScreenHeader
 import app.podium.core.designsystem.shell.ScreenHeaderHeight
@@ -400,13 +400,28 @@ private fun titleOf(dest: Dest, graph: AppGraph): String = when (dest) {
  * through to the global handlers here.
  */
 @Composable
-fun PodiumApp(graph: AppGraph, onSourceAction: (CapabilityAction) -> Unit, onTurnOff: () -> Unit = {}) {
+fun PodiumApp(
+    graph: AppGraph,
+    onSourceAction: (CapabilityAction) -> Unit,
+    onTurnOff: () -> Unit = {},
+    /** Where the Wheel's input goes; a host with its own keys or wheel (the Windows window) passes one in. */
+    inputRouter: InputRouter? = null,
+    /** The handheld Podium, or the wide one on a computer (D-112). */
+    form: DeviceForm = DeviceForm.HANDHELD,
+    /** Light or dark; null follows the system. The Windows window lets the listener choose (D-112). */
+    darkTheme: Boolean? = null,
+    /** The window's own keys on the desk's top bar (D-112): add a folder, light or dark. */
+    deskActions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
+    /** The account at the top left of the desk (D-112), brought by the window. */
+    deskAccount: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
+) {
     val appearance by graph.deviceSettings.appearance.collectAsStateWithLifecycle()
     val preview by graph.deviceSettings.preview.collectAsStateWithLifecycle()
     val effective = preview ?: appearance
     val displayImage by graph.displayImages.state.collectAsStateWithLifecycle()
     LaunchedEffect(effective.screen.imageUri) { graph.displayImages.show(effective.screen.imageUri) }
     PodiumTheme(
+        darkTheme = darkTheme ?: androidx.compose.foundation.isSystemInDarkTheme(),
         displayTheme = effective.display,
         display = effective.screen,
         displayImage = displayImage.image?.takeIf { displayImage.uri == effective.screen.imageUri },
@@ -454,8 +469,10 @@ fun PodiumApp(graph: AppGraph, onSourceAction: (CapabilityAction) -> Unit, onTur
                 if (place != null) graph.debugOpen.value = null
             }
         }
-        val router = remember { InputRouter() }
+        val router = remember(inputRouter) { inputRouter ?: InputRouter() }
         val overlay = remember { OverlayHost() }
+        // Searches from the desk's top bar (D-112), for the online Search screen.
+        val searchRequests = remember { app.podium.feature.online.SearchRequests() }
         // A moment that takes the whole display (D-104): Now Playing's vinyl.
         val immersive = remember { ImmersiveHost() }
         // Typing (D-45): fields open the Podium keyboard where the Wheel is, or the phone's.
@@ -464,9 +481,8 @@ fun PodiumApp(graph: AppGraph, onSourceAction: (CapabilityAction) -> Unit, onTur
         val hapticProfile by graph.deviceSettings.hapticProfile.collectAsStateWithLifecycle()
         val clicksOn by graph.deviceSettings.clicks.collectAsStateWithLifecycle()
         val feedback = remember(hapticProfile, clicksOn) { Feedback(profile = hapticProfile, clicker = if (clicksOn) graph.sounds else Clicker.Silent) }
-        val view = LocalView.current
         // One haptic engine for the whole app (D-105): its capabilities found once, its effects kept.
-        val hapticEngine = remember(view) { HapticEngine(view.context, view) }
+        val hapticEngine = rememberAppHapticEngine()
         val haptics = remember(hapticEngine, feedback) { PodiumHaptics(hapticEngine, feedback) }
         // Add to playlist (D-106), from the library's song menus and Now Playing.
         val playlistPicker = remember(navigator, haptics) { PlaylistPicker(graph.playlists, haptics, graph.appScope) { navigator.push(Dest.NamePlaylist()) } }
@@ -562,8 +578,11 @@ fun PodiumApp(graph: AppGraph, onSourceAction: (CapabilityAction) -> Unit, onTur
             LocalFeedback provides feedback,
             LocalHapticEngine provides hapticEngine,
             LocalKeyboardHost provides keyboard,
-            LocalKeyboardStyle provides if (podiumKeyboard) KeyboardStyle.PODIUM else KeyboardStyle.PHONE,
+            // The desk has a real keyboard: its fields type with it, never the on-screen one (D-112).
+            LocalKeyboardStyle provides if (podiumKeyboard && form != DeviceForm.DESK) KeyboardStyle.PODIUM else KeyboardStyle.PHONE,
             LocalPodiumSpace provides space,
+            LocalDeviceForm provides form,
+            app.podium.feature.online.LocalSearchRequests provides if (form == DeviceForm.DESK) searchRequests else null,
         ) {
          // The playing cover, read through the app's artwork loader (provided just above; read before
          // it, every cover came back empty and the artwork atmosphere never showed). Glass's
@@ -658,74 +677,117 @@ fun PodiumApp(graph: AppGraph, onSourceAction: (CapabilityAction) -> Unit, onTur
             GlassHost(
                 modifier = Modifier.fillMaxSize(),
                 // The Glass body keeps its own neutral light: the album colours only the display (D-101).
-                content = { Body(palette, remember(colors.isDark) { Atmosphere.neutral(colors) }, art = null) },
+                content = {
+                    if (form == DeviceForm.DESK && palette.isGlass) {
+                        // The wide Podium wears the playing cover, blurred, as its Glass body (D-112).
+                        // Soft fireworks to the bass of the music (owner, 2026-12-03); measured only while this shows.
+                        val pulse = graph.audioPulse
+                        androidx.compose.runtime.DisposableEffect(pulse) {
+                            val listening = pulse.listen()
+                            onDispose { listening.close() }
+                        }
+                        val beating = snapshot.status == app.podium.player.api.PlaybackStatus.Playing
+                        DeskBackdrop(
+                            nowPlayingArt, atmosphere, Modifier.fillMaxSize(),
+                            beat = {
+                    if (!beating) -1f else {
+                        val bass = pulse.bassAt(graph.playbackController.positionMs())
+                        // No measured audio (the computer's player doesn't hand it over): a steady,
+                        // gentle pulse so the backdrop still plays; it isn't synced to the song.
+                        if (bass >= 0f) bass else if ((System.nanoTime() / 1_000_000L) % 680L < 60L) 0.3f else 0.02f
+                    }
+                },
+                        )
+                    } else {
+                        Body(palette, remember(colors.isDark) { Atmosphere.neutral(colors) }, art = null)
+                    }
+                },
                 functional = {
-                    DeviceLayout(
-                        modifier = Modifier.fillMaxSize(),
-                        screen = {
-                            // Booting and on are one screen (D-102): the menu is there behind the boot, which
-                            // dives through its mark into it, so the hand-over is one continuous move.
-                            AnimatedContent(
-                                targetState = power != Power.OFF,
-                                transitionSpec = { powerTransition(on = targetState) },
-                                label = "power",
-                            ) { on ->
-                                if (!on) {
-                                    Box(Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "Display off" })
-                                } else {
-                                    val booting = power == Power.BOOTING
-                                    // A fresh one each time the display comes on.
-                                    val boot = remember { BootReveal() }
-                                    val idleRouter = remember { InputRouter() }
-                                    Box(Modifier.fillMaxSize()) {
-                                        // While it boots the menu takes no input (the boot does) and stays hidden
-                                        // until the dive, then comes forward out of the distance, into focus.
-                                        CompositionLocalProvider(LocalInputRouter provides if (booting) idleRouter else router) {
-                                            Box(
-                                                Modifier
-                                                    .fillMaxSize()
-                                                    .graphicsLayer {
-                                                        if (!booting) return@graphicsLayer
-                                                        val r = boot.reveal
-                                                        alpha = if (r <= 0f) 0f else 0.3f + 0.7f * r
-                                                        val s = 0.86f + 0.14f * r
-                                                        scaleX = s
-                                                        scaleY = s
-                                                    }
-                                                    .defocus { if (booting) (1f - boot.reveal) * 0.8f else 0f },
-                                            ) {
-                                                ScreenOs(graph, snapshot, backStack, navigator, overlay, atmosphere, cover?.field, onSourceAction)
-                                            }
+                    val screenContent: @Composable BoxScope.() -> Unit = {
+                        // Booting and on are one screen (D-102): the menu is there behind the boot, which
+                        // dives through its mark into it, so the hand-over is one continuous move.
+                        AnimatedContent(
+                            targetState = power != Power.OFF,
+                            transitionSpec = { powerTransition(on = targetState) },
+                            label = "power",
+                        ) { on ->
+                            if (!on) {
+                                Box(Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "Display off" })
+                            } else {
+                                val booting = power == Power.BOOTING
+                                // A fresh one each time the display comes on.
+                                val boot = remember { BootReveal() }
+                                val idleRouter = remember { InputRouter() }
+                                Box(Modifier.fillMaxSize()) {
+                                    // While it boots the menu takes no input (the boot does) and stays hidden
+                                    // until the dive, then comes forward out of the distance, into focus.
+                                    CompositionLocalProvider(LocalInputRouter provides if (booting) idleRouter else router) {
+                                        Box(
+                                            Modifier
+                                                .fillMaxSize()
+                                                .graphicsLayer {
+                                                    if (!booting) return@graphicsLayer
+                                                    val r = boot.reveal
+                                                    alpha = if (r <= 0f) 0f else 0.3f + 0.7f * r
+                                                    val s = 0.86f + 0.14f * r
+                                                    scaleX = s
+                                                    scaleY = s
+                                                }
+                                                .defocus { if (booting) (1f - boot.reveal) * 0.8f else 0f },
+                                        ) {
+                                            ScreenOs(graph, snapshot, backStack, navigator, overlay, atmosphere, cover?.field, onSourceAction)
                                         }
-                                        if (booting) BootScreen(boot, onChime = graph::onBootChime, onFinished = graph::onBootFinished)
                                     }
+                                    if (booting) BootScreen(boot, onChime = graph::onBootChime, onFinished = graph::onBootFinished)
                                 }
                             }
-                        },
-                        wheel = { diameter ->
-                            WheelKeyboard(keyboard, diameter, palette) {
-                                PodWheel(
-                                    onInput = { router.dispatch(it) },
-                                    diameter = diameter,
-                                    isPlaying = snapshot.intent == PlayIntent.PLAY,
-                                    palette = palette,
-                                )
-                            }
-                        },
-                        keyboardOpen = keyboard.isOpen,
-                        immersive = graph.deviceSettings.immersive.collectAsStateWithLifecycle().value,
-                        powerButton = {
-                            PowerButton(on = power != Power.OFF, palette = palette, onToggle = graph::togglePower)
-                        },
-                        indicators = {
-                            val battery by graph.battery.collectAsStateWithLifecycle()
-                            StatusLeds(battery, DiskActivity.pulses, palette)
-                        },
-                    )
+                        }
+                    }
+                    val wheelContent: @Composable (Dp) -> Unit = { diameter ->
+                        WheelKeyboard(keyboard, diameter, palette) {
+                            PodWheel(
+                                onInput = { router.dispatch(it) },
+                                diameter = diameter,
+                                isPlaying = snapshot.intent == PlayIntent.PLAY,
+                                palette = palette,
+                            )
+                        }
+                    }
+                    val powerContent: @Composable () -> Unit = {
+                        PowerButton(on = power != Power.OFF, palette = palette, onToggle = graph::togglePower)
+                    }
+                    val indicatorContent: @Composable () -> Unit = {
+                        val battery by graph.battery.collectAsStateWithLifecycle()
+                        StatusLeds(battery, DiskActivity.pulses, palette)
+                    }
+                    if (form == DeviceForm.DESK) {
+                        // The wide Podium on a computer (D-112): the places beside the paper, no Wheel.
+                        val deskSettings = app.podium.feature.settings.LocalDeskSettings.current
+                        DeskLayout(
+                            modifier = Modifier.fillMaxSize(),
+                            sidebarWidth = deskSettings?.sidebarWidth?.takeIf { it > 0f }?.dp ?: androidx.compose.ui.unit.Dp.Unspecified,
+                            onSidebarWidth = { deskSettings?.setSidebarWidth?.invoke(it.value) },
+                            sidebar = { DeskDisplay(on = power == Power.ON) { DeskSidebar(graph, backStack, navigator) } },
+                            screen = screenContent,
+                            nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskPlayerBar(graph, snapshot, navigator, backStack) } },
+                            topBar = { DeskTopBar(graph, backStack, navigator, searchRequests, deskActions, deskAccount) },
+                        )
+                    } else {
+                        DeviceLayout(
+                            modifier = Modifier.fillMaxSize(),
+                            screen = screenContent,
+                            wheel = wheelContent,
+                            keyboardOpen = keyboard.isOpen,
+                            immersive = graph.deviceSettings.immersive.collectAsStateWithLifecycle().value,
+                            powerButton = powerContent,
+                            indicators = indicatorContent,
+                        )
+                    }
                 },
             )
           }
-          GuideTour(guide, palette)
+          // The tour teaches the Wheel, which the desk doesn't have (D-112).
+          if (form != DeviceForm.DESK) GuideTour(guide, palette) else LaunchedEffect(guide.step) { if (guide.step != null) guide.skip() }
           if (turningOff) Farewell(onFinished = onTurnOff)
          }
          }
@@ -785,7 +847,8 @@ private fun ScreenOs(
     val titleBarBattery by graph.deviceSettings.titleBarBattery.collectAsStateWithLifecycle()
     val battery by graph.battery.collectAsStateWithLifecycle()
     val top = backStack.last()
-    val miniPlayerVisible = snapshot.isActive && top.showsMiniPlayer()
+    // On the desk the deck holds the playing song (D-112), so the display has no mini player.
+    val miniPlayerVisible = snapshot.isActive && top.showsMiniPlayer() && LocalDeviceForm.current == DeviceForm.HANDHELD
     // Lyrics take the whole display: no header, no fading edges.
     val fullScreen = top == Dest.Lyrics
     // Carbon (D-101): an open menu or notice puts the display behind it out of focus.
@@ -805,7 +868,12 @@ private fun ScreenOs(
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The mini player sits the edge margin above the display's bottom, with the same margin
         // above it to the content (D-103).
-        val miniBlock = if (miniPlayerVisible) Spacing.miniPlayer + Spacing.edge * 2 else Spacing.edge
+        val miniBlock = when {
+            // The desk plays from its own bar under the displays (D-112): the paper needs only its margin.
+            LocalDeviceForm.current == DeviceForm.DESK -> Spacing.edge
+            miniPlayerVisible -> Spacing.miniPlayer + Spacing.edge * 2
+            else -> Spacing.edge
+        }
         val insets = ScreenInsets(top = ScreenHeaderHeight, bottom = miniBlock)
         val density = LocalDensity.current
         val screenHeight = maxHeight
@@ -848,7 +916,12 @@ private fun ScreenOs(
                 } else if (!colors.isIndustrial && LocalDisplaySurface.current == null) {
                     // Glass: the album tints the display on Now Playing; elsewhere its neutral light.
                     val neutral = remember(colors.isDark) { Atmosphere.neutral(colors) }
-                    AtmosphereBackground(if (top == Dest.NowPlaying) atmosphere else neutral, Modifier.fillMaxSize())
+                    // On the desk the pane is frosted over the blurred cover (D-112): the tint only washes it.
+                    val desk = LocalDeviceForm.current == DeviceForm.DESK
+                    AtmosphereBackground(
+                        if (top == Dest.NowPlaying) atmosphere else neutral,
+                        Modifier.fillMaxSize().then(if (desk) Modifier.graphicsLayer { alpha = if (top == Dest.NowPlaying) 0.55f else 0f } else Modifier),
+                    )
                 }
                 CompositionLocalProvider(LocalScreenInsets provides insets, LocalPaperLenses provides lenses) {
                     NavDisplay(
@@ -909,7 +982,8 @@ private fun ScreenOs(
                     depth = backStack.size,
                     canGoBack = backStack.size > 1,
                     onBack = { navigator.pop() },
-                    playing = if (snapshot.isActive) snapshot.intent == PlayIntent.PLAY else null,
+                    // The desk shows the playing song beside the places; the header keeps only its title (D-112).
+                    playing = if (snapshot.isActive && LocalDeviceForm.current != DeviceForm.DESK) snapshot.intent == PlayIntent.PLAY else null,
                     output = output.indicator(),
                     clock = immersive,
                     battery = if (immersive && titleBarBattery) battery else null,
@@ -1160,6 +1234,15 @@ private fun ScreenContent(
             // Settings ▸ Now Playing's tray (D-108) and Settings ▸ Now Playing (D-109).
             autoHideTray = graph.deviceSettings.hideNowPlayingTray.collectAsStateWithLifecycle().value,
             nostalgic = graph.deviceSettings.nostalgicNowPlaying.collectAsStateWithLifecycle().value,
+            // On the desk the lyrics sit beside the song (D-112). The Wheel stays Now Playing's: the
+            // lyrics' own Wheel target goes to a router nothing reads.
+            sidePane = if (LocalDeviceForm.current == DeviceForm.DESK) {
+                {
+                    CompositionLocalProvider(LocalInputRouter provides remember { InputRouter() }) {
+                        LyricsScreen(controller, graph.lyricsGateway, graph.audioPulse, pane = true)
+                    }
+                }
+            } else null,
             // Each page in the song's own environment (D-34): the library's, or online's.
             onOpenAlbum = { track ->
                 val album = track.album
@@ -1275,7 +1358,7 @@ private fun ScreenContent(
 }
 
 /** The back stack's only writer. */
-private class Navigator(private val stack: SnapshotStateList<Dest>) {
+internal class Navigator(private val stack: SnapshotStateList<Dest>) {
     fun push(screen: Dest) {
         if (stack.last() != screen) {
             stack.add(screen)
@@ -1308,6 +1391,16 @@ private class Navigator(private val stack: SnapshotStateList<Dest>) {
 
     /** The screen on top. */
     val current: Dest get() = stack.last()
+
+    /** Straight to a place from the desk's side display (D-112), keeping what the two share. */
+    fun jumpTo(path: List<Dest>) {
+        var keep = 0
+        while (keep < path.size && keep < stack.size && stack[keep] == path[keep]) keep++
+        if (keep == path.size && keep == stack.size) return
+        while (stack.size > maxOf(keep, 1)) stack.removeAt(stack.lastIndex)
+        for (i in maxOf(keep, 1) until path.size) stack.add(path[i])
+        DiskActivity.pulse()
+    }
 
     /** Now Playing is a single instance: return to it if it's already in the stack. */
     fun showNowPlaying() {
@@ -1396,19 +1489,6 @@ private fun GlobalInput(
         onDispose {
             scan?.cancel()
             router.global = { false }
-        }
-    }
-}
-
-/** Status- and navigation-bar icons follow the body: dark icons on Silver and Glacier blue. */
-@Composable
-private fun SystemBarIcons(darkIcons: Boolean) {
-    val view = LocalView.current
-    SideEffect {
-        val window = (view.context as? Activity)?.window ?: return@SideEffect
-        WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = darkIcons
-            isAppearanceLightNavigationBars = darkIcons
         }
     }
 }
@@ -1657,9 +1737,7 @@ private fun rememberOnlineActions(graph: AppGraph, navigator: Navigator): Online
 
             override fun share(track: Track) {
                 val link = track.source.providerUri ?: return
-                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, "${track.title} by ${track.artistDisplay}\n$link")
-                context.startActivity(Intent.createChooser(send, "Share ${track.title}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                shareText(context, "${track.title} by ${track.artistDisplay}\n$link", "Share ${track.title}")
             }
 
             override val nowPlaying: StateFlow<Track?> = controller.snapshot

@@ -68,6 +68,8 @@ internal fun OrbStage(
     following: Boolean,
     paper: Color,
     caption: String?,
+    /** The orb's black world behind it; false lets the display show through (beside Now Playing, D-112). */
+    world: Boolean = true,
     page: @Composable (swell: () -> Float) -> Unit,
 ) {
     val reduced = PodiumTheme.motion.reduced
@@ -137,7 +139,7 @@ internal fun OrbStage(
             tick.longValue
             val t = amount.floatValue * appear.value
             if (t <= 0f) return@Canvas
-            drawRect(OrbRenderer.Black, alpha = if (timeline.always) 1f else if (reduced) t else rampIn(t))
+            if (world) drawRect(OrbRenderer.Black, alpha = if (timeline.always) 1f else if (reduced) t else rampIn(t))
             val z = if (reduced) 1f else zoomAt(t)
             frame.alpha = if (reduced) t else smooth(0.05f, 0.6f, t) * (if (timeline.always) appear.value else 1f)
             if (reduced) {

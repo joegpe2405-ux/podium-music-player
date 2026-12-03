@@ -27,6 +27,12 @@ enum class LyricsTheme(val label: String) {
 
     /** One ivory line writes the words by hand on black and draws the music between them. */
     CONTINUOUS_LINE("Continuous line"),
+
+    /**
+     * Karaoke (D-116): the line being sung, lit word by word, with the line before it above and the
+     * next lines beneath, so the words to come can be read ahead.
+     */
+    KARAOKE("Karaoke"),
 }
 
 /**

@@ -32,6 +32,12 @@ catalogue is built in, and there are no ads and no analytics.
 Needs Android 10 or later. Every release is signed with the same key, so new versions install over
 old ones and keep your library, finishes and stickers.
 
+### Windows (preview)
+
+A native Windows build of the same Podium lives in [desktop/](docs/architecture/WINDOWS_DESKTOP.md).
+Its installer (`.msi`, with VLC's player built in) is made by the **Windows desktop** workflow. Turn
+the wheel with the mouse, the mouse wheel or the arrow keys; Enter selects, Esc is Menu.
+
 ## What's inside
 
 | | |
@@ -64,6 +70,9 @@ Requirements: JDK 21 and the Android SDK.
 ./gradlew :app:assembleRelease   # app.podium, minified; signed when keystore.properties exists
 ```
 
+For Windows: `cd desktop && ./gradlew :app:run` (needs VLC 3, 64-bit) or `:app:packageMsi` on
+Windows for the installer; see [WINDOWS_DESKTOP.md](docs/architecture/WINDOWS_DESKTOP.md).
+
 Release signing reads `keystore.properties` (never committed) or `PODIUM_KEYSTORE_*` environment
 variables; see [docs/deployment.md](docs/deployment.md). Architecture, decisions and testing live in
 [docs/](docs/README.md). The website is in [site/](site/README.md).
@@ -75,6 +84,7 @@ Podium is free software, licensed under the [GNU General Public License v3.0](LI
 It builds on [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor) (GPL-3.0), Google's
 MediaPipe MagicTouch model and the LiteRT runtime (Apache-2.0), AndroidX and Media3 (Apache-2.0),
 Kyant's Backdrop and Shapes for the Glass theme (Apache-2.0), a Kotlin port of Apple's ALAC decoder
-(Apache-2.0), and typefaces under the SIL Open Font License. Notices and license texts are in
-[third_party/](third_party/). Podium is an independent project, not affiliated with any music
+(Apache-2.0), and typefaces under the SIL Open Font License. The Windows build adds Compose
+Multiplatform, vlcj (GPL-3.0), libVLC (LGPL-2.1) and GraalJS ([third_party/DESKTOP.md](third_party/DESKTOP.md)).
+Notices and license texts are in [third_party/](third_party/). Podium is an independent project, not affiliated with any music
 service or hardware maker; online services are used under their own terms.

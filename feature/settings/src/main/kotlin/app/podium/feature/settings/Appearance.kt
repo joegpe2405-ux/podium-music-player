@@ -268,7 +268,7 @@ fun VirtualDisplayScreen(
             DisplayRow.BackgroundOpacity -> !ownDisplay && shown == DisplayBackground.IMAGE
             DisplayRow.NoBackground -> ownDisplay
             // Classic's paper only (D-100): the line theme keeps its own black sheet.
-            DisplayRow.LyricsBackground -> screen.lyricsTheme == app.podium.core.designsystem.theme.LyricsTheme.CLASSIC
+            DisplayRow.LyricsBackground -> screen.lyricsTheme != app.podium.core.designsystem.theme.LyricsTheme.CONTINUOUS_LINE
             else -> true
         }
     }

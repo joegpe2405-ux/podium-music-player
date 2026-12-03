@@ -171,6 +171,11 @@ fun NowPlayingScreen(
     autoHideTray: Boolean = false,
     /** Settings ▸ Now Playing (D-109): the original's own screen, with no playback keys on the display. */
     nostalgic: Boolean = false,
+    /**
+     * Beside the song on a wide display (D-112, the desk): the lyrics, for instance. With it, a display
+     * wider than tall keeps the portrait composition in a column at the left and gives it the rest.
+     */
+    sidePane: (@Composable () -> Unit)? = null,
 ) {
     val snapshot by controller.snapshot.collectAsStateWithLifecycle()
     val queue by controller.queue.collectAsStateWithLifecycle()
@@ -496,13 +501,15 @@ fun NowPlayingScreen(
             }
         },
         functional = {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(top = insets.top, bottom = insets.bottom)) {
+            // Beside a side pane (the desk) the screen's foot holds nothing under the song: it goes to the edge.
+            BoxWithConstraints(Modifier.fillMaxSize().padding(top = insets.top, bottom = if (sidePane != null) Spacing.edge else insets.bottom)) {
                 CompositionLocalProvider(LocalWindowWidth provides maxWidth) {
                 // Portrait only (D-108), so the display is always taller than it is wide; a short one
                 // still moves the cover beside the title, where a stacked cover would stop meaning much.
                 when {
                     // The nostalgic screen (D-109) has no transport, so it fits a short display too.
                     nostalgic -> NostalgicPortrait(parts)
+                    sidePane != null && maxWidth > maxHeight -> WideLayout(parts, maxWidth, maxHeight, sidePane)
                     maxHeight - StackedControlsHeight < maxWidth * 0.45f -> CompactLayout(parts)
                     else -> PortraitLayout(parts)
                 }
@@ -546,6 +553,26 @@ internal class NowPlayingParts(
 /** Tall screens: the same stacked composition in every theme (D-103). */
 @Composable
 private fun PortraitLayout(p: NowPlayingParts) = StackedPortrait(p)
+
+/**
+ * Wide displays (D-112): the song on the left half, as a desktop player lays it out (owner,
+ * 2026-12-02, after Apple Music's): its column two thirds of the half, centred both ways, and [side]
+ * (the lyrics) in the other half. A theme still changes only the material (D-103).
+ */
+@Composable
+private fun WideLayout(p: NowPlayingParts, width: Dp, height: Dp, side: @Composable () -> Unit) {
+    val songPart = width * 0.5f
+    val room = height - VerticalAir * 2
+    // Only the cover (the keys are on the player's bar): as large as the half allows, with air around it.
+    val cover = minOf(songPart * 0.72f, room).coerceAtLeast(160.dp)
+    Row(Modifier.fillMaxSize()) {
+        Box(Modifier.width(songPart).fillMaxHeight(), contentAlignment = Alignment.Center) { DeskPortrait(p, cover) }
+        Box(Modifier.weight(1f).fillMaxHeight()) { side() }
+    }
+}
+
+/** At least this much display above and below the song's column. */
+private val VerticalAir = 40.dp
 
 /** Short screens: the cover sits beside the title, like the original's Now Playing. */
 @Composable
@@ -997,6 +1024,8 @@ internal fun errorCopy(error: PodiumError): String = when (error) {
     is PodiumError.Network, PodiumError.Offline -> "Can't reach the music source. Check your connection."
     is PodiumError.AuthRequired -> "Sign in to this source again to keep listening."
     is PodiumError.PermissionRequired -> "Allow music access from Home to play this song."
+    // A source's own sentence (it ends like one); a bare tag isn't shown.
+    is PodiumError.UserActionRequired -> error.action.takeIf { it.endsWith('.') } ?: "Something went wrong playing this song."
     is PodiumError.RateLimited -> "The music source is busy. Try again in a few minutes."
     is PodiumError.Server -> "The music source isn't answering right now. Try again in a moment."
     else -> "Something went wrong playing this song."
