@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -146,6 +147,9 @@ fun BootScreen(reveal: BootReveal, onChime: () -> Unit, onFinished: () -> Unit, 
             finished()
             return@LaunchedEffect
         }
+        // Let the first frames draw (and build the mark) before the clock starts, so the
+        // opening isn't skipped past by however long that took.
+        repeat(2) { withFrameNanos { } }
         if (reduced) {
             chime()
             reveal.time = BootTimeline.SETTLE_END
@@ -229,6 +233,9 @@ internal class WordmarkGlyphs(val word: Path, val p: Path, val counter: Path)
  */
 internal fun interface WordmarkOutliner {
     fun outline(textSize: Float): WordmarkGlyphs
+
+    /** How many ems wide the wordmark is (the desktop build's own name is longer, D-117). */
+    val ems: Float get() = WordmarkEms
 }
 
 /** What the boot draws with, for one canvas size: the mark's outlines, laid out, and the wordmark as a picture. */
@@ -257,7 +264,7 @@ internal class MarkArt private constructor(
         fun build(outliner: WordmarkOutliner, width: Float, height: Float, flakes: ImageBitmap): MarkArt {
             // Three quarters of the width; on a wide, short screen, held to about a third of its height.
             val markWidth = min(width * 0.76f, height * 1.8f)
-            val glyphs = outliner.outline(markWidth / WordmarkEms)
+            val glyphs = outliner.outline(markWidth / outliner.ems)
             val wb = glyphs.word.getBounds()
             val picture = wordmarkPicture(glyphs.word, wb, flakes, SilverStops)
             return MarkArt(

@@ -30,33 +30,53 @@ private fun wordmarkTypeface(): Typeface? = runCatching {
     FontMgr.default.makeFromData(Data.makeFromBytes(bytes))
 }.getOrNull()
 
+/**
+ * What the boot spells on Windows: the build's own name (D-117), set from the app before the
+ * window opens. Its first letter is the one in the lens, and its first "o" is the one the camera
+ * dives through; a name without an "o" dives through its first letter's counter.
+ */
+@Volatile
+var DesktopWordmark: String = "PODIUM"
+
 /** The wordmark's typeface (Archivo Black), outlined glyph by glyph as Android's text paths are. */
 @Composable
 internal fun rememberWordmarkOutliner(): WordmarkOutliner = remember {
     val typeface = wordmarkTypeface() ?: FontMgr.default.matchFamilyStyle(null, org.jetbrains.skia.FontStyle.BOLD)
-    WordmarkOutliner { textSize ->
-        val font = Font(typeface, textSize)
-        val spacing = -0.01f * textSize
-        fun outline(text: String, startX: Float): org.jetbrains.skia.Path {
-            val glyphs = font.getStringGlyphs(text)
-            val widths = font.getWidths(glyphs)
-            val out = PathBuilder()
-            var x = startX
-            glyphs.forEachIndexed { i, g ->
-                font.getPath(g)?.let { out.addPath(it, x, 0f) }
-                x += widths[i] + spacing
-            }
-            return out.detach()
+    val text = DesktopWordmark.ifBlank { "PODIUM" }
+    object : WordmarkOutliner {
+        // Measured, not fixed: the name is as wide as its letters make it.
+        override val ems: Float = Font(typeface, 100f).let { measure(it, text) / 100f }
+
+        override fun outline(textSize: Float): WordmarkGlyphs {
+            val font = Font(typeface, textSize)
+            val word = outline(font, text, 0f)
+            val first = text.substring(0, 1)
+            val p = outline(font, first, 0f)
+            val at = text.indexOfFirst { it == 'o' || it == 'O' }.takeIf { it >= 0 } ?: 0
+            val letter = text.substring(at, at + 1)
+            val o = outline(font, letter, measure(font, text.substring(0, at + 1)) - measure(font, letter))
+            return WordmarkGlyphs(word.asComposePath(), p.asComposePath(), innermost(o).asComposePath())
         }
-        fun measure(text: String): Float {
-            val widths = font.getWidths(font.getStringGlyphs(text))
-            return widths.sum() + spacing * widths.size
-        }
-        val word = outline("PODIUM", 0f)
-        val p = outline("P", 0f)
-        val o = outline("O", measure("PO") - measure("O"))
-        WordmarkGlyphs(word.asComposePath(), p.asComposePath(), innermost(o).asComposePath())
     }
+}
+
+private fun spacing(font: Font) = -0.01f * font.size
+
+private fun outline(font: Font, text: String, startX: Float): org.jetbrains.skia.Path {
+    val glyphs = font.getStringGlyphs(text)
+    val widths = font.getWidths(glyphs)
+    val out = PathBuilder()
+    var x = startX
+    glyphs.forEachIndexed { i, g ->
+        font.getPath(g)?.let { out.addPath(it, x, 0f) }
+        x += widths[i] + spacing(font)
+    }
+    return out.detach()
+}
+
+private fun measure(font: Font, text: String): Float {
+    val widths = font.getWidths(font.getStringGlyphs(text))
+    return widths.sum() + spacing(font) * widths.size
 }
 
 /** The smallest closed contour of a glyph: its counter. */

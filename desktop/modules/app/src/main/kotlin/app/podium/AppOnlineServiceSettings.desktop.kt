@@ -87,7 +87,8 @@ class AppOnlineServiceSettings(private val graph: AppGraph) : OnlineServiceSetti
 
     override fun signIn() {
         val source = service() ?: return
-        DesktopSignIn.show(source, graph.appScope)
+        // A source with a form of its own (D-113) signs in from the account on the top bar.
+        if (source.auth?.webSignIn == null) graph.openAccount.tryEmit(Unit) else DesktopSignIn.show(source, graph.appScope)
     }
 
     override fun signOut() {

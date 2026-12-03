@@ -28,15 +28,16 @@ class ResolvingArtworkLoader(private val resolver: ArtworkResolver) : ArtworkLoa
         DiskActivity.pulse()
         val key = "$uri@$sizePx"
         cache.get(key)?.let { return it.asImageBitmap() }
-        val bitmap = withContext(Dispatchers.IO) {
-            when (val payload = resolver.load(uri, sizePx)) {
+        return withContext(Dispatchers.IO) {
+            val bitmap = when (val payload = resolver.load(uri, sizePx)) {
                 is ArtworkPayload.LocalFile -> decode(sizePx) { opts -> BitmapFactory.decodeFile(payload.path, opts) }
                 is ArtworkPayload.Bytes -> decode(sizePx) { opts -> BitmapFactory.decodeByteArray(payload.bytes, 0, payload.bytes.size, opts) }
                 null -> null
-            }
-        } ?: return null
-        cache.put(key, bitmap)
-        return bitmap.asImageBitmap()
+            } ?: return@withContext null
+            cache.put(key, bitmap)
+            // Made here, off the UI thread: on Windows this copies the pixels, once (D-118).
+            bitmap.asImageBitmap()
+        }
     }
 
     private inline fun decode(sizePx: Int, block: (BitmapFactory.Options) -> Bitmap?): Bitmap? {

@@ -1,5 +1,8 @@
 # Podium for Windows (D-111)
 
+The owner's Windows build is named **pluggereproducer.yy** (D-117): the window, the installer and
+the Start menu and the boot animation use that name; the data folder stays `%APPDATA%\Podium`. It is Podium (GPL-3.0).
+
 The same Podium — the device, the Wheel, every screen — as a native Windows app, built with
 **Compose Multiplatform for desktop** from the Android code. Nothing is rewritten for the PC: the
 screens, the design system, the queue, the sources and the database are the Android files,
@@ -68,6 +71,15 @@ by default; dark mode, adding a music folder and the computer's own music live i
 | Updates | Android's installer | The release page in the browser |
 | Layout | The handheld: one screen above the Wheel | The desk: side display, main display, deck with the Wheel (D-112) |
 | Input | Touch on the Wheel | The mouse on the Wheel; ↑/↓ and the mouse wheel turn it; Enter is the centre (hold for more), Space plays or pauses, ←/→ previous and next, Esc and Backspace are MENU |
+
+**Spotify (D-113):** a second online service, chosen on the top bar beside YouTube Music; the
+installer bundles librespot to play it. See [SPOTIFY.md](SPOTIFY.md).
+
+**Layout (D-115):** places along the top bar (Home, Explore, Library), the main display across the
+whole width with the online service's card home, and a player bar beneath it.
+
+**SoundCloud (D-114):** the third online service on the switcher, through soundcloud.com's own API;
+sign in from Firefox or Zen like YouTube Music. See `docs/decision-log.md` D-114.
 
 **Not on Windows yet:** crossfade, the equaliser and effects, autoplay after the queue, the audio
 meter (the orb and lyrics don't move with the music), the battery LED, tilt for the glitter, media

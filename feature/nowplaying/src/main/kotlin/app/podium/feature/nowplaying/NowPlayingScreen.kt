@@ -1024,6 +1024,8 @@ internal fun errorCopy(error: PodiumError): String = when (error) {
     is PodiumError.Network, PodiumError.Offline -> "Can't reach the music source. Check your connection."
     is PodiumError.AuthRequired -> "Sign in to this source again to keep listening."
     is PodiumError.PermissionRequired -> "Allow music access from Home to play this song."
+    // A source's own sentence (it ends like one); a bare tag isn't shown.
+    is PodiumError.UserActionRequired -> error.action.takeIf { it.endsWith('.') } ?: "Something went wrong playing this song."
     is PodiumError.RateLimited -> "The music source is busy. Try again in a few minutes."
     is PodiumError.Server -> "The music source isn't answering right now. Try again in a moment."
     else -> "Something went wrong playing this song."

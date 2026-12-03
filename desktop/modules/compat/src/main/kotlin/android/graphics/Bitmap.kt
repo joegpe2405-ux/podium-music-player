@@ -13,6 +13,12 @@ class Bitmap internal constructor(
 ) {
     enum class CompressFormat { JPEG, PNG, WEBP, WEBP_LOSSY, WEBP_LOSSLESS }
 
+    /** Bumped by every write to [pixels], so a drawn copy knows when it is stale. */
+    @Volatile internal var generation = 0
+
+    /** The last drawn copy (an ImageBitmap) and the [generation] it was made from. */
+    @Volatile internal var drawn: Pair<Int, Any>? = null
+
     val byteCount: Int get() = w * h * 4
     val allocationByteCount: Int get() = byteCount
     val isMutable: Boolean get() = true
@@ -52,6 +58,7 @@ class Bitmap internal constructor(
     /** Takes the pixels back from a premultiplied Skia bitmap of the same size. */
     internal fun loadFromSkiaPremul(skia: org.jetbrains.skia.Bitmap) {
         val bytes = skia.readPixels() ?: return
+        generation++
         for (i in pixels.indices) {
             val a = bytes[i * 4 + 3].toInt() and 0xFF
             if (a == 0) {
@@ -77,6 +84,7 @@ class Bitmap internal constructor(
 
     fun setPixel(x: Int, y: Int, color: Int) {
         pixels[y * w + x] = color
+        generation++
     }
 
     fun getPixels(out: IntArray, offset: Int, stride: Int, x: Int, y: Int, width: Int, height: Int) {
@@ -89,6 +97,7 @@ class Bitmap internal constructor(
         for (row in 0 until height) {
             System.arraycopy(src, offset + row * stride, pixels, (y + row) * w + x, width)
         }
+        generation++
     }
 
     fun copy(config: Config, isMutable: Boolean): Bitmap = Bitmap(w, h, pixels.copyOf())

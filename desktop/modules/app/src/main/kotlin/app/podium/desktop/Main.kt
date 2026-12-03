@@ -53,6 +53,8 @@ fun main() {
     // Before any connection opens: the JDK otherwise drops the "Origin" header, and YouTube Music
     // refuses every signed-in request without it (the build's jvmArgs say the same).
     System.setProperty("sun.net.http.allowRestrictedHeaders", "true")
+    // The boot spells this build's own name (D-117).
+    app.podium.core.designsystem.shell.DesktopWordmark = APP_NAME
     runPodium()
 }
 
@@ -77,7 +79,8 @@ private fun runPodium() = application {
     val state = rememberWindowState(size = DpSize(1280.dp, 720.dp), position = WindowPosition.PlatformDefault)
     Window(
         onCloseRequest = turnOff,
-        title = "Podium",
+        // The owner's name for this build (D-117); it is still Podium underneath, and says so.
+        title = APP_NAME,
         icon = painterResource("podium-icon.png"),
         state = state,
         onKeyEvent = keys::onKey,
@@ -127,7 +130,11 @@ private fun runPodium() = application {
                 form = DeviceForm.DESK,
                 darkTheme = dark,
                 // The account on the top bar (D-112); light/dark and adding a folder live in Settings.
-                deskAccount = { app.podium.DeskAccount(graph.youtubeMusic, graph) },
+                // …and beside it the online services, one click apart (D-113).
+                deskAccount = {
+                    app.podium.DeskAccount(app.podium.rememberActiveOnline(graph), graph)
+                    app.podium.DeskServices(graph)
+                },
             )
             }
         }
@@ -215,3 +222,6 @@ private class KeyWheel(private val router: InputRouter) {
         const val LONG_PRESS_MS = 500L
     }
 }
+
+/** What this build is called on Windows (D-117): the window, the installer, the Start menu. */
+const val APP_NAME = "pluggereproducer.yy"

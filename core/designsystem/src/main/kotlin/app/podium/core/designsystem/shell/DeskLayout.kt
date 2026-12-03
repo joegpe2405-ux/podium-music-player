@@ -59,12 +59,11 @@ enum class DeviceForm { HANDHELD, DESK }
 val LocalDeviceForm = staticCompositionLocalOf { DeviceForm.HANDHELD }
 
 /**
- * The desk arrangement (D-112), laid out like a computer's music player: two displays side by side,
- * a narrow one for the places ([sidebar]) with the playing song ([nowPlaying]) on its own strip
- * beneath it, and the main one ([screen]), which holds the same paper as the handheld, with the
- * volume and the song's keys ([controls]) at its lower right. No Wheel on the desk (owner,
- * 2026-11-30): the mouse and the keyboard do what it did. Each display is a [VirtualScreen] in the
- * chosen theme; the body keeps the chosen finish.
+ * The desk arrangement (D-112), laid out like a desktop music app (owner, 2026-12-02): the search
+ * along the top ([topBar]), a side display for the places and the listener's library ([sidebar], its
+ * edge draggable), the main display ([screen]) with the same paper as the handheld, and the player's
+ * bar across the foot ([nowPlaying]). No Wheel on the desk (owner, 2026-11-30): the mouse and the
+ * keyboard do what it did. Each display is a [VirtualScreen] in the chosen theme.
  */
 @Composable
 fun DeskLayout(
@@ -72,9 +71,7 @@ fun DeskLayout(
     sidebar: @Composable BoxScope.() -> Unit,
     screen: @Composable BoxScope.() -> Unit,
     nowPlaying: @Composable BoxScope.() -> Unit,
-    /** Along the top, where the window's title bar was: the search, the window's own keys. */
     topBar: @Composable () -> Unit = {},
-    /** At the main display's lower right, over its paper: the volume and the song's own keys. */
     controls: @Composable () -> Unit = {},
     /** The side display's width the listener last dragged it to; unspecified for the default. */
     sidebarWidth: Dp = Dp.Unspecified,

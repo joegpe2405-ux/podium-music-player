@@ -17,6 +17,11 @@ data class SourceDescriptor(
     val cheapResolve: Boolean = false,
     /** Which of Podium's two worlds this source belongs to (D-34): music you own, or music online. */
     val environment: MusicEnvironment = if (basis == Basis.LOCAL_DEVICE) MusicEnvironment.LOCAL else MusicEnvironment.ONLINE,
+    /**
+     * False: this source's songs play from it alone, never from an EXACT copy elsewhere (the owner's
+     * choice for Spotify, D-113). Its own failures are shown, not covered by another service.
+     */
+    val exactFallback: Boolean = true,
 )
 
 /**

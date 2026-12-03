@@ -1,5 +1,8 @@
 package app.podium
 
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -117,6 +120,11 @@ private val OnlinePlaces = listOf(
 private val HomePlace = DeskPlace("Home", listOf(Dest.Home), PodiumSymbol.Library)
 private val SettingsPlace = DeskPlace("Settings", listOf(Dest.Home, Dest.Settings), PodiumSymbol.Settings)
 
+private fun onlinePath(place: OnlinePlace) = listOf(Dest.Home, Dest.Online(OnlinePlace.Menu), Dest.Online(place))
+
+/** Where the online service opens: its Home, with the cards (D-115). */
+private val OnlineHomePath = onlinePath(OnlinePlace.Home)
+
 /**
  * The side display (D-112): every main place one click away, the way a desktop music app keeps its
  * library at the side. The place the paper is in is lit, like a focused row; the Wheel keeps
@@ -131,16 +139,19 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     val snapshot by graph.playbackController.snapshot.collectAsStateWithLifecycle()
     // The computer's own music (Cover Flow, Albums...) only when Settings asks for it (owner, 2026-11-30).
     val showLocal = app.podium.feature.settings.LocalDeskSettings.current?.localMusic ?: true
+    // Home is the online service's own Home (owner, 2026-12-03): shelves and cards, the way YouTube
+    // Music opens, and the same for Spotify and SoundCloud; Podium's menu only when there is no service.
+    val home = if (onlineStatus != null) HomePlace.copy(path = OnlineHomePath) else HomePlace
     val places = buildList {
-        add(HomePlace)
+        add(home)
         if (showLocal) addAll(LibraryPlaces)
-        if (onlineStatus != null) addAll(OnlinePlaces)
+        if (onlineStatus != null) addAll(OnlinePlaces.filter { it.path != OnlineHomePath })
         add(SettingsPlace)
     }
     // The deepest place the paper has passed through.
     val current = places.filter { backStack.size >= it.path.size && it.path.indices.all { i -> backStack[i] == it.path[i] } }
-        // Home is lit only on Home itself, not everywhere below it.
-        .filter { it != HomePlace || backStack.size == 1 }
+        // Home is lit only on Home itself (or one of its shelves), not everywhere below it.
+        .filter { it != home || backStack.size == 1 || (onlineStatus != null && (backStack.last() as? Dest.Online)?.place.let { p -> p is OnlinePlace.Shelf || p == OnlinePlace.Home }) }
         .maxByOrNull { it.path.size }
     val onNowPlaying = backStack.last() == Dest.NowPlaying || backStack.last() == Dest.Lyrics || backStack.last() == Dest.UpNext
 
@@ -177,7 +188,7 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Spacing.m)) {
-        Place(HomePlace.label, !onNowPlaying && current == HomePlace, HomePlace.symbol) { navigator.jumpTo(HomePlace.path) }
+        Place(home.label, !onNowPlaying && current == home, home.symbol) { navigator.jumpTo(home.path) }
         if (snapshot.isActive) Place("Now Playing", onNowPlaying, PodiumSymbol.Note) { navigator.showNowPlaying() }
         if (showLocal) {
             SectionHeader("Music")
@@ -185,7 +196,7 @@ internal fun DeskSidebar(graph: AppGraph, backStack: SnapshotStateList<Dest>, na
         }
         if (onlineStatus != null) {
             SectionHeader("Online")
-            OnlinePlaces.forEach { place -> Place(place.label, !onNowPlaying && current == place, place.symbol) { navigator.jumpTo(place.path) } }
+            OnlinePlaces.filter { it.path != OnlineHomePath }.forEach { place -> Place(place.label, !onNowPlaying && current == place, place.symbol) { navigator.jumpTo(place.path) } }
         }
         if (onlineStatus != null) DeskPlaylists(graph, backStack, navigator, onNowPlaying)
         SectionHeader("Podium")
@@ -260,6 +271,7 @@ private val PlaylistArt = 44.dp
 @Composable
 internal fun DeskTopBar(
     graph: AppGraph,
+    backStack: SnapshotStateList<Dest>,
     navigator: Navigator,
     requests: SearchRequests,
     actions: (@Composable RowScope.() -> Unit)?,
@@ -271,6 +283,25 @@ internal fun DeskTopBar(
     val onlineStatus by graph.online.status.collectAsStateWithLifecycle()
     val focus = LocalFocusManager.current
     var text by remember { mutableStateOf("") }
+    // Another online service chosen on the top bar (D-113): show its place, not the last one's pages.
+    val activeOnline by remember(graph) {
+        graph.registry.connectedSources.map { all ->
+            all.firstOrNull { it.enabled && it.descriptor.environment == app.podium.sources.api.MusicEnvironment.ONLINE }?.sourceId
+        }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(null)
+    var shownOnline by remember { mutableStateOf<app.podium.core.model.SourceId?>(null) }
+    LaunchedEffect(activeOnline) {
+        val was = shownOnline
+        shownOnline = activeOnline
+        if (was != null && activeOnline != null && was != activeOnline) {
+            text = ""
+            navigator.jumpTo(OnlineHomePath)
+        }
+    }
+    // The desk opens on the online service's Home (D-115), not on Podium's menu.
+    LaunchedEffect(onlineStatus != null) {
+        if (onlineStatus != null && backStack.size == 1 && backStack.first() == Dest.Home) navigator.jumpTo(OnlineHomePath)
+    }
     Box(Modifier.fillMaxSize()) {
         Row(
             Modifier.align(Alignment.CenterStart),

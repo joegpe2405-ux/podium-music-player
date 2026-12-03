@@ -753,7 +753,7 @@ fun PodiumApp(
                             sidebar = { DeskDisplay(on = power == Power.ON) { DeskSidebar(graph, backStack, navigator) } },
                             screen = screenContent,
                             nowPlaying = { DeskDisplay(on = power == Power.ON) { DeskPlayerBar(graph, snapshot, navigator, backStack) } },
-                            topBar = { DeskTopBar(graph, navigator, searchRequests, deskActions, deskAccount) },
+                            topBar = { DeskTopBar(graph, backStack, navigator, searchRequests, deskActions, deskAccount) },
                         )
                     } else {
                         DeviceLayout(

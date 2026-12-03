@@ -35,7 +35,9 @@ fun OnlineScreen(place: OnlinePlace, repository: OnlineRepository, actions: Onli
     TrackPlaylists(repository)
     when (place) {
         OnlinePlace.Menu -> OnlineMenuScreen(repository, actions, navigate)
-        OnlinePlace.Home -> OnlineHomeScreen(repository, navigate)
+        OnlinePlace.Home ->
+            if (app.podium.core.designsystem.shell.LocalDeviceForm.current == app.podium.core.designsystem.shell.DeviceForm.DESK) OnlineDeskHome(repository, actions, navigate)
+            else OnlineHomeScreen(repository, navigate)
         OnlinePlace.Explore -> OnlineExploreScreen(repository, navigate)
         OnlinePlace.Search -> OnlineSearchScreen(repository, actions, navigate)
         OnlinePlace.Liked -> OnlineLikedScreen(repository, actions, navigate)

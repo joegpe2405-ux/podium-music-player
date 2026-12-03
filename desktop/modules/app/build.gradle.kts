@@ -44,6 +44,8 @@ dependencies {
     implementation(project(":sources:local"))
     implementation(project(":sources:youtubemusic"))
     implementation(project(":sources:addon"))
+    implementation(project(":sources:spotify"))
+    implementation(project(":sources:soundcloud"))
     implementation(project(":player:api"))
     implementation(project(":player:service"))
     implementation(project(":feature:library"))
@@ -63,16 +65,18 @@ compose.desktop {
         mainClass = "app.podium.desktop.MainKt"
         // The JDK's HttpURLConnection drops an "Origin" header unless told not to, and YouTube Music only
         // takes a signed-in request that names its origin: without this every sign-in is refused.
-        jvmArgs += listOf("-Xmx768m", "-Dfile.encoding=UTF-8", "-Dsun.net.http.allowRestrictedHeaders=true")
+        jvmArgs += listOf("-Xmx768m", "-XX:+UseG1GC", "-XX:MaxGCPauseMillis=8", "-Dfile.encoding=UTF-8", "-Dsun.net.http.allowRestrictedHeaders=true")
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             // resources/windows/vlc: libVLC, put there by CI (see .github/workflows/desktop-windows.yml).
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             // GraalJS and SQLite need modules jlink can't see from the bytecode; take the whole JDK.
             includeAllModules = true
-            packageName = "Podium"
-            packageVersion = "0.1.21"
-            description = "Podium: el reproductor de la rueda, para Windows"
+            // The owner's name for this build (D-117). The data folder stays %APPDATA%\\Podium and the
+            // upgrade code stays the same, so it installs over Podium and keeps its sign-ins and settings.
+            packageName = "pluggereproducer.yy"
+            packageVersion = "0.1.22"
+            description = "pluggereproducer.yy: YouTube Music, Spotify y SoundCloud en una app (basado en Podium, GPL-3.0)"
             vendor = "Podium"
             licenseFile.set(rootDir.resolve("../LICENSE"))
             windows {
@@ -80,7 +84,7 @@ compose.desktop {
                 shortcut = true
                 dirChooser = true
                 perUserInstall = true
-                menuGroup = "Podium"
+                menuGroup = "pluggereproducer.yy"
                 iconFile.set(project.file("icons/podium.ico"))
                 upgradeUuid = "6f1c2a52-4b7e-4c55-9a5e-3a0f2d6c8e11"
             }

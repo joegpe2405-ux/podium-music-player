@@ -42,6 +42,8 @@ shared(":core:lyrics")
 shared(":sources:api")
 shared(":sources:youtubemusic")
 shared(":sources:addon")
+shared(":sources:spotify")
+shared(":sources:soundcloud")
 shared(":player:api")
 
 /** Módulo de escritorio que comparte el código de su gemelo de Android (ver sharedSources). */

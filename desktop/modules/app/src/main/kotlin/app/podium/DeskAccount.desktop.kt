@@ -71,9 +71,13 @@ internal fun DeskAccount(source: MusicSource, graph: AppGraph) {
 
     var open by remember { mutableStateOf(false) }
     var pointed by remember { mutableStateOf(false) }
+    // A source that signs in with a form of its own (D-113: Spotify's Client ID) instead of a web page.
+    val fields = if (auth.webSignIn == null) auth.signInFields else emptyList()
+    val typing = fields.isNotEmpty() && signedIn == null
+    LaunchedEffect(graph) { graph.openAccount.collect { open = true } }
     // The panel stays while the pointer is on the key or on the panel, and a moment after it leaves.
     LaunchedEffect(pointed) {
-        if (pointed) open = true else if (signing !is BrowserSignIn.State.Waiting) {
+        if (pointed) open = true else if (signing !is BrowserSignIn.State.Waiting && !typing) {
             delay(450)
             open = false
         }
@@ -101,7 +105,8 @@ internal fun DeskAccount(source: MusicSource, graph: AppGraph) {
             Popup(
                 offset = IntOffset(0, 44),
                 onDismissRequest = { if (!pointed) open = false },
-                properties = PopupProperties(focusable = false),
+                // A form needs the keyboard.
+                properties = PopupProperties(focusable = typing),
             ) {
                 Column(
                     Modifier
@@ -129,6 +134,7 @@ internal fun DeskAccount(source: MusicSource, graph: AppGraph) {
                                 open = false
                             }
                         }
+                        typing -> FieldSignIn(source, fields, state)
                         signing is BrowserSignIn.State.Waiting -> {
                             val firefox = (signing as BrowserSignIn.State.Waiting).firefox
                             PodiumText(
@@ -152,6 +158,60 @@ internal fun DeskAccount(source: MusicSource, graph: AppGraph) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * Signing in with the fields the source asks for (D-113), then its own approval in the browser.
+ * Provider-neutral: the labels and hints are the source's.
+ */
+@Composable
+private fun FieldSignIn(source: MusicSource, fields: List<app.podium.sources.api.SetupField>, state: AuthState) {
+    val auth = source.auth ?: return
+    val colors = PodiumTheme.colors
+    val type = PodiumTheme.type
+    val scope = rememberCoroutineScope()
+    val values = remember(source) { androidx.compose.runtime.mutableStateMapOf<String, String>() }
+    var problem by remember(source) { mutableStateOf<String?>(null) }
+    fields.forEach { field ->
+        PodiumText(field.label, type.footnote, colors.labelPrimary)
+        if (field.hint.isNotEmpty()) PodiumText(field.hint, type.footnote, colors.labelSecondary, maxLines = 6)
+        androidx.compose.foundation.text.BasicTextField(
+            value = values[field.key].orEmpty(),
+            onValueChange = { values[field.key] = it.trim() },
+            singleLine = true,
+            textStyle = type.body.copy(color = colors.labelPrimary),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.labelPrimary),
+            modifier = Modifier.fillMaxWidth().height(36.dp),
+            decorationBox = { inner ->
+                Box(
+                    Modifier.fillMaxWidth().height(36.dp)
+                        .background(colors.canvas, ContinuousShape(10.dp))
+                        .background(colors.labelPrimary.copy(alpha = 0.08f), ContinuousShape(10.dp))
+                        .padding(horizontal = Spacing.m),
+                    contentAlignment = Alignment.CenterStart,
+                ) { inner() }
+            },
+        )
+    }
+    val message = when (state) {
+        AuthState.SigningIn -> "Approve Podium in the browser window that opened, then come back here."
+        is AuthState.Rejected -> state.reason
+        AuthState.Expired -> "Your sign-in expired. Sign in again."
+        else -> problem
+    }
+    if (message != null) PodiumText(message, type.footnote, colors.labelSecondary, maxLines = 5)
+    if (state == AuthState.SigningIn) return
+    PanelButton("Sign in with your browser", primary = true) {
+        problem = null
+        scope.launch {
+            val result = auth.signIn(values.toMap())
+            if (result is app.podium.sources.api.SignInResult.Refused && result.problem == app.podium.sources.api.SetupProblem.MISSING_FIELD) {
+                problem = "Fill in ${fields.first().label} first."
+            } else if (result is app.podium.sources.api.SignInResult.Refused && auth.state.value !is AuthState.Rejected) {
+                problem = "That ${fields.first().label} doesn't look right. Copy it again from the app's page."
             }
         }
     }

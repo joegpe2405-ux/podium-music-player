@@ -2206,3 +2206,139 @@ Every significant decision, newest at the bottom. Major ones have an ADR in `adr
     dragged (the width is kept). Now Playing shows only the cover, on the left half, so no key is
     shown twice; beside it the lyrics are a list with the sung line lit, a timed line seeking on a
     click. Version 0.1.21.
+**Later (2026-11-30):** on the desk the computer's keyboard types into every field; the on-screen Podium keyboard and its Settings row are gone there (owner). Sign-in was refused on Windows because the JDK silently drops the `Origin` header; the app now allows it at startup and in the build's jvmArgs. The owner then asked for it to read like a computer's music player: the deck is lower (the Wheel 124–168 dp) so the displays get the height; its right side holds the volume, the heart and Go to album (the Wheel still does all of it); and Now Playing on a wide display keeps the portrait composition in a column at the left with the lyrics beside it (`sidePane`, `LyricsScreen(pane = true)`: no paper of its own, the display's ink, and a click answers what Center would, since the Wheel stays Now Playing's). Then (same night) the owner took the Wheel off the desk altogether ("practical on a phone, not on a computer"): no deck; the playing song sits on its own strip under the places, and the volume, heart and Go to album float at the main display's lower right (the paper keeps clear of them through the screen's bottom inset). The mouse and the keyboard do what the Wheel did, and the Wheel's tour is skipped on the desk. Sign-in reads any Firefox-family browser's cookie store (Zen, Floorp, LibreWolf, Waterfox: any `Profiles` folder under AppData), opens the default browser, and keeps watching even if no browser could be opened. Later still the top bar lost its folder and light/dark keys and the main display's header its play indicator (owner): Settings has "Dark mode" and "Add a music folder" on the desk (`LocalDeskSettings`), and leaves out the rows a computer has no use for (Podium body, battery in title bar, haptics). The side display's Music section (the computer's own songs) is hidden unless Settings ▸ Computer music in sidebar shows it (owner: the online library is what he uses). Finally, for the look: beside Now Playing the orb (no words) draws over the display instead of its black world (`OrbStage(world = false)`); the words there top out at 46 dp instead of 64; and the song's column is laid out as a phone's and scaled up as a whole (by its width over 400 dp and its height over 620 dp, 1–1.6×), so the title, keys and notes keep the phone's proportions to the cover.
+
+### D-113 · Spotify as a second online service, played the way spotifast does it
+- **Context:** the owner (2026-11-30) wants one app for all their music, switching in one click
+  between YouTube Music, Spotify and (later) SoundCloud, inside Podium on Windows. They asked for
+  Spotify the way [spotifast](https://github.com/crmne/spotifast) (MIT) does it, knowing it plays
+  with Premium only, and to share the app with friends and on GitHub.
+- **Decision:** a `:sources:spotify` module (pure JVM, desktop build only for now), an ONLINE
+  source beside YouTube Music. This amends D-48's "YouTube Music is the sole online provider":
+  there may be several online services; **one is shown at a time**, chosen on the desk's top bar.
+  - **The listener's own Spotify app.** Spotify's Development Mode lets one app serve five accounts
+    and needs Premium on the account that makes it (February 2026). Like spotifast, each listener
+    makes their own app at developer.spotify.com (redirect `http://127.0.0.1:8989/login`, Web API)
+    and pastes its Client ID; Podium signs in with Authorization Code + PKCE, so no secret ships.
+    Its grant (rotating refresh token) is sealed in the `CredentialStore`.
+  - **The Web API** for search (ten results per kind for personal apps), albums, artists (top
+    tracks fall back to an artist search since they were withdrawn), playlists (`/items`, falling
+    back to `/tracks`), liked songs (read and write), saved albums, followed artists, the last 50
+    songs played, and home shelves built from them. Spotify offers no recommendations to such apps,
+    so `RECOMMENDATIONS` is unavailable and nothing invents them.
+  - **Playback through librespot** (MIT), bundled by the installer and run as its own program: a
+    Spotify Connect device named Podium, audio to standard output as raw PCM. `LibrespotStreams`
+    serves it as a WAV on 127.0.0.1, so libVLC plays it like any stream and the queue, volume,
+    Now Playing and likes stay Podium's (DirectStream, ADR-013). Opening or seeking the WAV asks the
+    Web API to play that song from that position on the Podium device; bytes are paced to 1.5× real
+    time after a ten-second head start, and silence closes a song that ends a moment early.
+    librespot asks for its own playback approval in the browser the first time and keeps its
+    credential in Podium's folder. No downloads, no caching of audio (`--disable-audio-cache`).
+  - **The switcher** (`DeskServices`) lists the online services by name; a click puts that one first
+    among the online sources (`SourceSettings.move`), so every screen, the search, the library and
+    the account show it, and the main display returns to its Online place. Each account keeps its
+    own likes and history (account keys), and LOCAL stays apart (D-34).
+- **Basis:** `UNOFFICIAL_API`: the Web API is official, but librespot is not, and Spotify's
+  Developer Policy forbids apps "integrated with streams or content from another service". The
+  owner chose this knowing it; the risk is to the listener's own account. Spotify's marks aren't
+  used in Podium's name; its content is attributed. Identity rules are unchanged: a Spotify song
+  falls back to another service only at matcher tier EXACT (ISRCs help), never mid-track.
+- **Later (2026-12-01):** the owner signed in with a free account (sign-in and the library work) and
+  every song failed and was skipped. Podium now reads the account's `product` from `/me`: without
+  Premium, a song isn't tried; Now Playing says Spotify plays songs with Premium only and stops
+  instead of skipping the queue. Spotify's songs never fall back to another service
+  (`SourceDescriptor.exactFallback = false`): the owner wants Spotify songs heard from Spotify only.
+  The owner then had Premium and songs still didn't play. Before a song, Podium now waits (30 s,
+  within the resolve time) for its "Podium" device to appear in Spotify; if it doesn't, Now Playing
+  says what to do (approve the player in the browser page Spotify opened, or sign in again) instead
+  of handing libVLC a stream that never starts. librespot's lines and Podium's steps go to
+  `%APPDATA%\Podium\files\librespot\podium-spotify.log` (no tokens, under 512 KB).
+  That log showed the real cause: librespot 0.8 can't resolve the context Spotify makes for a bare
+  list of songs (`context is not available`, 400, "Restriction violated"). A song is now played
+  inside its album (`context_uri` = the album, `offset` = the song), and the player is paused once
+  the song has been sent, so the album doesn't go on unheard.
+- **Not verified:** Spotify isn't reachable from the build machine and the owner has no Premium, so
+  sign-in and playback were checked only against a scripted Web API and a stand-in for librespot.
+  A friend with Premium tests it on Windows.
+
+### D-114 · SoundCloud as a third online service, through its web app's own API
+- **Context:** the owner (2026-11-30) wants YouTube Music, Spotify and SoundCloud one click apart
+  inside Podium on Windows (D-113). SoundCloud closed sign-ups for API apps years ago, so there is
+  no official client id to hand to each listener.
+- **Decision:** a `:sources:soundcloud` module (pure JVM, desktop build only for now), an ONLINE
+  source beside YouTube Music and Spotify on the top bar's switcher.
+  - **api-v2, as soundcloud.com calls it.** Its public client id is read from the web app's own
+    scripts (`a-v2.sndcdn.com/assets/*.js`), the way yt-dlp does, kept, and read again when SoundCloud
+    refuses it (rotation). It belongs to SoundCloud, not the listener, so it's stored apart.
+  - **Signing in** is YouTube Music's flow (`webSignIn`): the listener signs in at soundcloud.com in
+    Firefox or Zen and Podium reads the `oauth_token` cookie (requests then carry
+    `Authorization: OAuth …`); pasting the cookie works for other browsers.
+  - **Catalogue and library:** search (tracks, people, albums, playlists), artists (tracks, albums,
+    playlists, related artists), sets, liked tracks (read and write), playlists and albums liked or
+    owned, followings, play history; home shelves from history, likes and SoundCloud's own mixes;
+    related tracks and an artist's top tracks for radio. Paging follows `next_href`.
+  - **Playback:** a fresh `/tracks/{id}` gives the stream list and its `track_authorization`;
+    progressive MP3 first, then HLS MP3, AAC, Opus. libVLC plays the link (DirectStream, four
+    minute lifetime). Go+ songs that only offer a 30-second preview are a miss, never a snippet.
+- **Basis:** `UNOFFICIAL_API`. Content is attributed to SoundCloud; no downloads.
+- **Not verified:** SoundCloud isn't reachable from the build machine; checked against scripted
+  answers only. The owner tests it on Windows.
+
+### D-115 · The desk reads like a computer's music service
+- **Context:** the owner (2026-12-01) asked for the desk's menu and home in the style of a music
+  service on the web (a SoundCloud screenshot as the example: places along the top, a home of large
+  covers, history at the side), keeping the lists (playlists, songs) as they are. The style only:
+  no service's marks or names are copied.
+- **Decision (desk only; the handheld is unchanged):**
+  - **The top bar holds the places:** Home, Explore (when the service offers genres) and Library
+    beside the account and the service switcher, then the search and Settings at the right; the
+    place the paper is in is lit with a line beneath it. "Computer" (the computer's own music) shows
+    when Settings ▸ Computer music in sidebar is on. The side display is gone.
+  - **The player bar** runs under the main display: the playing song at its left, the volume, the
+    heart and Go to album at its right. The main display takes the whole width.
+  - **Home** (`OnlineDeskHome`) is the online service's: your likes as a banner, up to four of your
+    playlists as tiles, each of the service's shelves as a row of large covers (songs play from the
+    one chosen; playlists, albums and artists open), and your listening history in a column at the
+    right. The desk opens there, and switching services returns there.
+  - Everything below Home (Library, a playlist, an album, search results) keeps the paper.
+- **Verified:** on a 1280×720 virtual display with scripted shelves: the tabs, the card rows and the
+  player bar. Real services weren't reachable from the build machine.
+
+### D-116 · Karaoke lyrics, and Now Playing in two halves on the desk
+- **Context:** the owner (2026-12-01) finds one large line hard to read along with, and asked for a
+  karaoke mode for every song, keeping the one-line lyrics as the default; and, on the desk, the
+  song moved right and the lyrics given their own half.
+- **Decision:**
+  - **Karaoke** is a third lyrics theme (Settings ▸ Appearance ▸ Lyrics theme): the line being sung
+    in the middle, its words lit as they're sung (the same word timing as Classic), the line before
+    above it, and the next three beneath, fading with distance; a new line slides up. It keeps
+    Classic's paper (Lyrics background applies) but doesn't turn it with every line, and the orb
+    still takes the instrumental gaps. Classic stays the default.
+  - **On the desk**, wide Now Playing is two halves: the song's column centred in the left one, the
+    lyrics in the right one.
+- **Not verified on screen:** lyrics need the network (LRCLIB), which the build machine doesn't have.
+
+### D-117 · The Windows build is called pluggereproducer.yy
+- **Context:** the owner (2026-12-01) named their Windows build "pluggereproducer.yy".
+- **Decision:** the window's title, the installer's product name, its description, the Start menu
+  group and the desktop shortcut say "pluggereproducer.yy"; the CI artifact is
+  `pluggereproducer-Windows-msi`. Everything that would cost the listener their data stays: the
+  installer's upgrade code (so it installs over Podium and replaces it), the data folder
+  `%APPDATA%\Podium` (sign-ins, settings, the library), the code's packages. It is Podium underneath
+  and says so: the installer's description names Podium and GPL-3.0, the licence shipped is
+  Podium's, and the original author's credits and third-party notices are unchanged. The Android
+  app keeps its name.
+- **Later (same day):** the boot spells the name too. The desktop build's outliner sets the
+  wordmark from the app (`DesktopWordmark`, measured rather than a fixed em width); its first
+  letter sits in the lens and the camera dives through its first "o". Android's boot still says
+  PODIUM.
+
+### D-118 · Smooth motion on Windows
+- **Context:** the owner found the Windows build's animations uneven.
+- **Decision:** the desktop stand-in's `Bitmap.asImageBitmap()` copied every pixel on each call,
+  and the UI calls it while composing (covers, the atmosphere): it now keeps the drawn copy until
+  the pixels change, premultiplied once. The artwork loader makes the drawn copy on the IO thread.
+  The boot's clock starts after its first frames have drawn (building the mark no longer skips the
+  opening). The JVM runs G1 with an 8 ms pause target so collections don't drop frames.
+
+**Merge (owner, 2026-12-03): the desk keeps the side display and the player's bar.** Spotify, SoundCloud, the name pluggereproducer.yy, the online Home with cards (`OnlineDeskHome`) and the karaoke lyrics theme (D-113 to D-118) joined the desk of 2026-12-02: the side display with its symbols, "Your library" and a draggable edge, the player's bar across the foot, Now Playing with the cover alone. The top bar of D-115 loses its tabs (the side display has those places) and keeps its search, back, the account and its service switcher; the desk still opens on the online service's Home and returns to it when another service is chosen. Beside Now Playing, the Karaoke theme shows its own lines and every other theme the list of lines. Version 0.1.22.
