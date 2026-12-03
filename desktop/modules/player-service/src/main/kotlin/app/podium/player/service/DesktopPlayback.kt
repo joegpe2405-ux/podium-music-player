@@ -84,6 +84,12 @@ class VlcPlaybackController(private val deps: DesktopPlaybackDependencies) : Pla
         .getOrNull()
     private val player: MediaPlayer? = factory?.mediaPlayers()?.newMediaPlayer()
 
+    /** Measures the bass of what plays, with a silent second player, while a screen listens. */
+    val meter = AudioMeter(factory).also { m ->
+        m.position = { player?.status()?.time()?.coerceAtLeast(0L) ?: 0L }
+        m.playing = { player?.status()?.isPlaying == true }
+    }
+
     private val _snapshot = MutableStateFlow(PlaybackSnapshot())
     override val snapshot: StateFlow<PlaybackSnapshot> = _snapshot.asStateFlow()
     private val _queue = MutableStateFlow(QueueView())
@@ -311,6 +317,7 @@ class VlcPlaybackController(private val deps: DesktopPlaybackDependencies) : Pla
                 if (startMs > 0) add(":start-time=${startMs / 1000.0}")
                 media.headers.entries.firstOrNull { it.key.equals("User-Agent", true) }?.let { add(":http-user-agent=${it.value}") }
             }.toTypedArray()
+            meter.follow(url, options)
             if (intent == PlayIntent.PLAY) p.media().play(url, *options) else p.media().prepare(url, *options)
         }
     }
@@ -326,6 +333,7 @@ class VlcPlaybackController(private val deps: DesktopPlaybackDependencies) : Pla
     private fun stopPlayer() {
         loadJob?.cancel()
         player?.controls()?.stop()
+        meter.follow(null)
         loadedUid = null
         phase = EnginePhase.IDLE
         intent = PlayIntent.PAUSE

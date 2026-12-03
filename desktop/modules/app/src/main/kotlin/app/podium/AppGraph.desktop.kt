@@ -15,7 +15,6 @@ import app.podium.player.api.PlayIntent
 import app.podium.player.api.SleepTimer
 import app.podium.player.api.SourceRecommendationEngine
 import app.podium.player.api.TrackCatalog
-import app.podium.player.service.AudioMeter
 import app.podium.player.service.AudioOutputMonitor
 import app.podium.player.service.DesktopPlaybackDependencies
 import app.podium.player.service.VlcPlaybackController
@@ -224,7 +223,7 @@ class AppGraph(val context: Context = Context.Desktop) {
     val volume get() = localPlayback.volume
 
     /** The lyrics' and orb's pulse: VLC doesn't hand Podium its audio, so the meter rests. */
-    val audioPulse: app.podium.player.api.AudioPulse = AudioMeter()
+    val audioPulse: app.podium.player.api.AudioPulse = localPlayback.meter
 
     val debugSpace = MutableStateFlow<Boolean?>(null)
     val stickers by lazy { app.podium.stickers.StickerStore(java.io.File(context.filesDir, "stickers")) }

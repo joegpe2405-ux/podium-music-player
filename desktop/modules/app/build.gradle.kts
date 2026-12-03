@@ -75,7 +75,7 @@ compose.desktop {
             // The owner's name for this build (D-117). The data folder stays %APPDATA%\\Podium and the
             // upgrade code stays the same, so it installs over Podium and keeps its sign-ins and settings.
             packageName = "pluggereproducer.yy"
-            packageVersion = "0.1.24"
+            packageVersion = "0.1.25"
             description = "pluggereproducer.yy: YouTube Music, Spotify y SoundCloud en una app (basado en Podium, GPL-3.0)"
             vendor = "Podium"
             licenseFile.set(rootDir.resolve("../LICENSE"))
